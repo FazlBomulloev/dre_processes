@@ -64,12 +64,6 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
     "Не удалось загрузить обзор",
   );
   const d = data.data;
-  const cats = CATEGORIES.map((c) => ({
-    value: c.value,
-    label: c.value && d?.ru_days[c.value]
-      ? `${c.label} · ${d.ru_days[c.value]} дн.`
-      : c.label,
-  }));
 
   return (
     <Page maxWidth={1240} dim={data.loading && !!data.data}>
@@ -79,7 +73,7 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
       >
         <Seg
           label="Категория"
-          options={cats}
+          options={CATEGORIES}
           value={cat}
           onChange={(v) => set({ cat: v || null })}
         />
