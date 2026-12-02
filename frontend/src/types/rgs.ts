@@ -139,6 +139,7 @@ export interface RgsVariant {
   dose: string | null;
   pack: string | null;
   group: RgsGroup;
+  ru_plan: string | null;
 }
 
 export interface RgsGroupRow {

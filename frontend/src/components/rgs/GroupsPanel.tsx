@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import clsx from "clsx";
+import { formatDate } from "../../lib/format";
 import type { RgsGroupRow, RgsGroups } from "../../types/rgs";
 import { SidePanel } from "../ui/SidePanel";
 import { ErrorNote, Loading } from "../ui/states";
 import { GroupChip } from "./chips";
 
 export function GroupsPanel({
-  eyebrow, title, data, error, onClose,
+  eyebrow, title, data, error, onClose, plans = false,
 }: {
   eyebrow: string;
   title: string;
   data: RgsGroups | null;
   error: string;
   onClose: () => void;
+  plans?: boolean;
 }) {
   return (
     <SidePanel
@@ -31,14 +33,25 @@ export function GroupsPanel({
             <span className="text-sm font-semibold">{g.name}</span>
             <span className="text-xs text-faint">{g.count}</span>
           </div>
-          {g.rows.map((r) => <Row key={r.tm} row={r} />)}
+          {g.rows.map((r) => <Row key={r.tm} row={r} plans={plans} />)}
         </section>
       ))}
     </SidePanel>
   );
 }
 
-function Row({ row }: { row: RgsGroupRow }) {
+function planRange(row: RgsGroupRow): string {
+  const dates = row.variants
+    .map((v) => v.ru_plan)
+    .filter((d): d is string => !!d)
+    .sort();
+  if (!dates.length) return "нет плана";
+  const first = formatDate(dates[0]);
+  const last = formatDate(dates[dates.length - 1]);
+  return first === last ? first : `${first} – ${last}`;
+}
+
+function Row({ row, plans }: { row: RgsGroupRow; plans: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="border-b border-line">
@@ -61,6 +74,11 @@ function Row({ row }: { row: RgsGroupRow }) {
             {[row.generic, row.form].filter(Boolean).join(" · ")}
           </span>
         </span>
+        {plans && (
+          <span className="shrink-0 text-xs tabular-nums text-muted">
+            {planRange(row)}
+          </span>
+        )}
         <ChevronDown
           size={15}
           className={clsx("shrink-0 text-faint transition-transform", open && "rotate-180")}
@@ -81,7 +99,14 @@ function Row({ row }: { row: RgsGroupRow }) {
                     .filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <GroupChip group={v.group} />
+              <span className="flex shrink-0 items-center gap-2">
+                {plans && (
+                  <span className="tabular-nums text-muted">
+                    {v.ru_plan ? formatDate(v.ru_plan) : "нет плана"}
+                  </span>
+                )}
+                <GroupChip group={v.group} />
+              </span>
             </div>
           ))}
           {row.comment && (

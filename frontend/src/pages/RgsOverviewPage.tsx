@@ -434,6 +434,7 @@ function MonthPanel({
       data={d}
       error={data.error}
       onClose={onClose}
+      plans
     />
   );
 }

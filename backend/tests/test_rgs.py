@@ -387,6 +387,8 @@ async def test_api_views(env, tmp_path, today):
         "/api/rgs/AZ/months/overdue", params={"tm": "DEXAPAIN"},
     )).json()
     assert overdue["count"] == 1
+    variant = overdue["groups"][0]["rows"][0]["variants"][0]
+    assert variant["ru_plan"] < meta["today"]
     bad = await owner.get("/api/rgs/AZ/months/2027-13")
     assert bad.status_code == 422
 

@@ -706,6 +706,7 @@ def _variant(e: Ev) -> dict:
         "dose": item.dose,
         "pack": item.pack,
         "group": "stop" if e.stop else e.group,
+        "ru_plan": _iso(e.ru.plan),
     }
 
 
