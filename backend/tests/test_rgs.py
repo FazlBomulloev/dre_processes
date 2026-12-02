@@ -207,6 +207,22 @@ def test_tracker_plan_ru_wins():
     )
 
 
+def test_analysis_date_splits_stages():
+    item = an.Item(
+        id=1, tm="X", category="M", task_date=date(2026, 1, 1),
+        dossier_analysis=date(2026, 2, 1), submitted=date(2026, 3, 1),
+    )
+    e = an.evaluate(item, settings(split=False))
+    assert (e.spans["e1"].fact, e.spans["e23"].tone) == (31, "na")
+    assert e.spans["t1"].fact == 59 and e.spans["e2"].tone == "na"
+    steps = {x["key"]: x for x in an.product(item, settings(split=False))[
+        "steps"]}
+    assert steps["e23"]["fact"] is None and steps["e23"]["tone"] == "grn"
+    item.dossier_ready = date(2026, 1, 21)
+    e = an.evaluate(item, settings(split=False))
+    assert e.spans["e1"].fact == 20
+
+
 def test_design_kpis(tmp_path):
     items = items_of(tracker(tmp_path / "t.xlsx"))
     data = an.overview(items, settings(split=False), an.Scope())
@@ -327,7 +343,7 @@ async def test_no_split_columns(env, tmp_path, today):
     owner = await _upload(env, path)
     data = (await owner.get("/api/rgs/AZ/overview")).json()
     stages = {s["key"]: s for s in data["stages"]}
-    assert stages["e1"]["tone"] == "na" and stages["e23"]["tone"] == "na"
+    assert stages["e1"]["tone"] == "na" and "e23" not in stages
     assert stages["t1"]["fact"] == 286
     assert data["split"] is False
     products = (await owner.get("/api/rgs/AZ/products")).json()

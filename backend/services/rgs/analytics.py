@@ -34,7 +34,7 @@ STAGES = (
     ("e6", "Регистрация", "dhp2 → r", "exp2_paid", "ru_date"),
 )
 STAGE_BY_CODE = {s[0]: s for s in STAGES}
-SPLIT_STAGES = frozenset({"e1", "e2", "e3", "e23"})
+NEED_SPLIT = frozenset({"e2", "e3", "e23"})
 OVERVIEW_STAGES = ("e1", "e23", "t1", "e4", "e5", "e6")
 CARD_STEPS = (
     ("task", "Задача получена", "d", "task_date", None),
@@ -265,12 +265,20 @@ def ru_plan(item: Item, s: Settings) -> RuPlan:
     return RuPlan(plan, left, color, False, None, source)
 
 
+def _value(item: Item, attr: str, s: Settings) -> date | None:
+    value = getattr(item, attr)
+    if attr == "dossier_ready" and not s.split and value is None:
+        return item.dossier_analysis
+    return value
+
+
 def span(item: Item, code: str, s: Settings, ru: RuPlan) -> Span:
     _, _, _, start_attr, end_attr = STAGE_BY_CODE[code]
     norm_days = s.norms.stage(code, item.category)
-    if code in SPLIT_STAGES and not s.split:
+    if code in NEED_SPLIT and not s.split:
         return Span(None, norm_days, NA)
-    start, end = getattr(item, start_attr), getattr(item, end_attr)
+    start = _value(item, start_attr, s)
+    end = _value(item, end_attr, s)
     if start is None:
         return Span(None, norm_days, NA)
     running = end is None
@@ -484,6 +492,8 @@ def active_evs(items: list[Item], s: Settings, sc: Scope) -> list[Ev]:
 def _stage_block(evs: list[Ev], s: Settings, cat: str | None) -> list:
     out = []
     for code in OVERVIEW_STAGES:
+        if code in NEED_SPLIT and not s.split:
+            continue
         _, name, codes, _, _ = STAGE_BY_CODE[code]
         facts = [
             e.spans[code].fact for e in evs
@@ -844,13 +854,16 @@ def _steps(e: Ev, s: Settings) -> list[dict]:
     total = e.spans["e1"].fact is None and e.spans["e23"].fact is None
     out = []
     for key, name, codes, attr, code in CARD_STEPS:
-        value = getattr(item, attr)
+        value = _value(item, attr, s)
         if code is None:
             sp = Span(None, None, GRN if value else NA)
             label_total = False
         elif code == "e23" and total:
             sp = e.spans["t1"]
             label_total = True
+        elif code in NEED_SPLIT and not s.split:
+            sp = Span(None, None, GRN if value else NA)
+            label_total = False
         else:
             sp = e.spans[code]
             label_total = False
