@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  RgsGroups, RgsKpiTable, RgsMeta, RgsOverview,
+  RgsGroups, RgsMeta, RgsOverview,
   RgsProduct, RgsProducts,
 } from "../types/rgs";
 
@@ -54,7 +54,3 @@ export const getRgsProducts = (
 export const getRgsProduct = (
   code: string, id: number, signal?: AbortSignal,
 ) => get<RgsProduct>(`${base(code)}/products/${id}`, {}, signal);
-
-export const getRgsKpi = (
-  code: string, params: RgsParams, signal?: AbortSignal,
-) => get<RgsKpiTable>(`${base(code)}/kpi`, params, signal);

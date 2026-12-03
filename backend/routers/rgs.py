@@ -45,7 +45,6 @@ _EXPORT_COLUMNS = (
 )
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 MAX_TMS = 200
-DYNAMICS = 6
 
 CACHE = LruCache(max_items=300)
 ITEMS = LruCache(max_items=16)
@@ -98,13 +97,6 @@ def _own(
 
 def _when(imp: Import) -> date:
     return snapshot_date(imp.data_date, imp.uploaded_at.date())
-
-
-async def _snapshot(
-    db: AsyncSession, t: "Tracker", imp: Import,
-) -> tuple[list[an.Item], an.Settings]:
-    items = _own(await _items(db, imp), t.own)
-    return items, settings(t.market, imp, _when(imp))
 
 
 def own_of(access: Access) -> tuple[str, ...] | None:
@@ -361,29 +353,3 @@ async def snapshots(
             for imp in await store.snapshots(db, t.market.id)
         ],
     }
-
-
-@router.get("/kpi")
-async def kpi(
-    cat: str | None = Query(None, pattern=_CAT),
-    t: Tracker = Depends(tracker),
-    db: AsyncSession = Depends(get_db),
-):
-    history = await store.snapshots(db, t.market.id, DYNAMICS)
-    history.sort(key=lambda imp: (_when(imp), imp.id))
-    loaded = [(imp, *await _snapshot(db, t, imp)) for imp in history]
-    sc = an.Scope(cat=cat)
-    ids = tuple(imp.id for imp in history)
-
-    def build() -> dict:
-        evs = an.active_evs(t.items, t.settings, sc)
-        points = []
-        for imp, items, s in loaded:
-            values = an.kpis(an.active_evs(items, s, sc), s)
-            points.append({
-                **_snapshot_out(imp),
-                "values": {k["key"]: k["value"] for k in values},
-            })
-        return {"kpis": an.kpis(evs, t.settings), "dynamics": points}
-
-    return await cached(CACHE, t.key("kpi", cat, ids), build)

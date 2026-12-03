@@ -8,6 +8,7 @@ from openpyxl import Workbook, load_workbook
 
 from backend import config
 from backend.services.rgs import analytics as an
+from backend.services.rgs import headers as hd
 from backend.services.rgs.history import item_key
 from backend.services.rgs.reader import read_rgs
 from backend.services.rgs.status import known_status
@@ -205,6 +206,12 @@ def test_tracker_plan_ru_wins():
     assert (ru.plan, ru.tone, ru.source) == (
         date(2026, 9, 25), "red", "norm",
     )
+
+
+def test_plan_ru_column_priority():
+    names = ["TM ENG", "Пл-РУ", "План получение РУ"]
+    assert hd.resolve(names, {})["plan_ru"] == 2
+    assert hd.resolve(names[:2], {})["plan_ru"] == 1
 
 
 def test_analysis_date_splits_stages():
@@ -466,12 +473,6 @@ async def test_plan_move_and_history(env, tmp_path, today):
         "at": "2026-11-23", "old": "2026-06-20", "new": "2026-06-25",
     }]
     assert card["delay"]["fact"] == 5
-    kpi = (await owner.get("/api/rgs/AZ/kpi")).json()
-    assert [p["date"] for p in kpi["dynamics"]] == [
-        "2026-11-09", "2026-11-23",
-    ]
-    assert set(kpi) == {"kpis", "dynamics"}
-    assert kpi["kpis"][2]["value"] == 31
     snaps = (await owner.get("/api/rgs/AZ/snapshots")).json()["items"]
     assert len(snaps) == 2 and snaps[0]["current"]
     removed = await owner.delete(f"/api/imports/{snaps[0]['id']}")
@@ -482,9 +483,9 @@ async def test_plan_move_and_history(env, tmp_path, today):
     assert card["plan_moves"] == []
 
 
-async def test_single_snapshot_dynamics(env, tmp_path, today):
+async def test_removed_endpoints(env, tmp_path, today):
     owner = await _upload(env, tracker(tmp_path / "a.xlsx"))
-    kpi = (await owner.get("/api/rgs/AZ/kpi")).json()
-    assert len(kpi["dynamics"]) == 1
+    gone = await owner.get("/api/rgs/AZ/kpi")
+    assert gone.status_code == 404
     gone = await owner.get("/api/rgs/AZ/changes")
     assert gone.status_code == 404

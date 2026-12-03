@@ -181,7 +181,7 @@ function RuDue({ d, code }: { d: RgsOverview; code: string }) {
           Срок РУ: план прошёл или близко
         </span>
         <span className="text-xs text-white/60">
-          план = «Пл-РУ» из трекера, если пусто — дата задачи + {range} дн.
+          план = «План получение РУ» из трекера, если пусто — дата задачи + {range} дн.
           · жёлтый за {d.ru_warn} дн.
         </span>
       </div>
@@ -293,7 +293,7 @@ function Months({
       title="Когда получим РУ"
       right={
         <span className="text-xs text-faint">
-          План РУ = «Пл-РУ» из трекера, если пусто — дата задачи + {days} дн.
+          План РУ = «План получение РУ» из трекера, если пусто — дата задачи + {days} дн.
           · без плана: {d.months.no_plan}
           {d.months.later > 0 && ` · позже: ${d.months.later}`}
         </span>

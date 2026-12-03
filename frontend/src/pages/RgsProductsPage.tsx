@@ -407,7 +407,7 @@ function CardBody({ p }: { p: RgsProduct }) {
       <div className="grid grid-cols-2 gap-2">
         <Box
           label={ru.source === "tracker"
-            ? "План РУ (из трекера, «Пл-РУ»)"
+            ? "План РУ (из трекера, «План получение РУ»)"
             : p.ru_term ? `План РУ (задача + ${p.ru_term} дн.)` : "План РУ"}
           value={formatDate(ru.plan)}
         />

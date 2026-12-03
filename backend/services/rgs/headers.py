@@ -30,7 +30,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "plan_submit": ("Пл ПД", "План подачи (май)"),
     "submitted": ("ПД", "Подано в ГНЦЛ"),
     "ru_date": ("РУ",),
-    "plan_ru": ("Пл-РУ", "План получение РУ"),
+    "plan_ru": ("План получение РУ", "Пл-РУ"),
     "exp1_invoice": (
         "Premilinary Expertise / Invoice receipt date",
         "Preliminary Expertise / Invoice receipt date",

@@ -223,8 +223,3 @@ export interface RgsSnapshot {
   file_name: string;
   current: boolean;
 }
-
-export interface RgsKpiTable {
-  kpis: RgsKpi[];
-  dynamics: (RgsSnapshot & { values: Record<string, number | null> })[];
-}

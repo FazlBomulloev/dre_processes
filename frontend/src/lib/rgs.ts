@@ -162,7 +162,3 @@ export function kpiGoal(k: RgsKpi): string {
   if (k.up) return k.goal >= 100 ? bound(k, k.goal) : `≥ ${bound(k, k.goal)}`;
   return k.goal === 0 && !k.unit ? "0" : `≤ ${bound(k, k.goal)}`;
 }
-
-export function kpiRed(k: RgsKpi): string {
-  return k.up ? `< ${bound(k, k.red)}` : `> ${bound(k, k.red)}`;
-}
