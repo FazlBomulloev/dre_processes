@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import {
@@ -11,6 +12,7 @@ import { TonePill } from "../components/rgs/chips";
 import { GroupsPanel } from "../components/rgs/GroupsPanel";
 import { ProductPicker } from "../components/rgs/ProductPicker";
 import { RgsGate } from "../components/rgs/RgsGate";
+import { SidePanel } from "../components/ui/SidePanel";
 import { FilterPill } from "../components/vpc/FilterPill";
 import { SectionCard, Seg } from "../components/vpc/insight";
 import { useFetch } from "../hooks/useFetch";
@@ -19,7 +21,7 @@ import {
   CATEGORIES, TONE_LABEL, monthEnd, monthShort, monthTitle, rgsUrl,
 } from "../lib/rgs";
 import { plural } from "../lib/vpc";
-import type { RgsOverview } from "../types/rgs";
+import type { RgsOverview, RgsSignal } from "../types/rgs";
 
 type Cat = (typeof CATEGORIES)[number]["value"];
 
@@ -41,6 +43,7 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
   const tms = search.getAll("tm");
   const month = search.get("month");
   const stops = search.get("stops") === "1";
+  const signalKey = search.get("signal");
   const params: RgsParams = {};
   if (cat) params.cat = cat;
   if (year) params.year = year;
@@ -64,6 +67,7 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
     "Не удалось загрузить обзор",
   );
   const d = data.data;
+  const signal = d?.signals.find((x) => x.key === signalKey) ?? null;
 
   return (
     <Page maxWidth={1240} dim={data.loading && !!data.data}>
@@ -96,15 +100,16 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
       {d && (
         <>
           <KpiGrid kpis={d.kpis} />
-          <Stages d={d} />
-          <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5 max-lg:grid-cols-1">
-            <RuDue d={d} code={code} />
-            <div className="flex min-w-0 flex-col gap-5">
-              <Funnel d={d} />
-            </div>
+          <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-5 max-lg:grid-cols-1">
+            <Signals d={d} onPick={(key) => set({ signal: key })} />
+            <Funnel d={d} />
           </div>
-          <Durations d={d} />
-          <Months d={d} onPick={(m) => set({ month: m, stops: null })} />
+          <Stages d={d} />
+          <RuDue d={d} code={code} />
+          <div className="grid grid-cols-[minmax(0,8fr)_minmax(0,4fr)] items-stretch gap-5 max-lg:grid-cols-1">
+            <Months d={d} onPick={(m) => set({ month: m, stops: null })} />
+            <Durations d={d} />
+          </div>
           <Stopped d={d} onOpen={() => set({ stops: "1", month: null })} />
         </>
       )}
@@ -116,6 +121,13 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
           onClose={() => set({ month: null })}
         />
       )}
+      {signal && (
+        <SignalPanel
+          code={code}
+          signal={signal}
+          onClose={() => set({ signal: null })}
+        />
+      )}
       {stops && (
         <StopsPanel
           code={code}
@@ -124,6 +136,148 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
         />
       )}
     </Page>
+  );
+}
+
+function days(n: number): string {
+  return `${n} ${plural(n, "день", "дня", "дней")}`;
+}
+
+function Card({
+  title, note, right, children, className,
+}: {
+  title: string;
+  note?: ReactNode;
+  right?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={clsx(
+        "anim-rise flex min-w-0 flex-col gap-5 rounded-card bg-surface px-6 py-6 max-md:px-4",
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[19px] font-bold tracking-[-0.015em] text-fg">
+            {title}
+          </span>
+          {note && (
+            <span className="text-[13px] font-medium text-muted">{note}</span>
+          )}
+        </div>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-2">
+      {children}
+    </span>
+  );
+}
+
+function Signals({
+  d, onPick,
+}: {
+  d: RgsOverview;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <Card
+      title="Сигналы"
+      note="Шаг сделан, а следующего нет дольше порога"
+      right={<Eyebrow>пороги S1–S7 в «Нормативах»</Eyebrow>}
+    >
+      {d.signals.length === 0 && (
+        <span className="text-sm font-medium text-muted">
+          Зависших проектов нет.
+        </span>
+      )}
+      <div className="flex flex-col gap-2">
+        {d.signals.map((s, i) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => onPick(s.key)}
+            className="tr-soft grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border-0 bg-subtle px-4 py-3.5 text-left hover:bg-seg max-sm:grid-cols-[56px_minmax(0,1fr)]"
+          >
+            <span
+              className={clsx(
+                "flex h-14 flex-col items-center justify-center rounded-[14px] bg-surface leading-none",
+                i < 2 ? "text-bad" : "text-fg",
+              )}
+            >
+              <span className="text-2xl font-bold tabular-nums">{s.count}</span>
+              <span className="mt-1 text-[10px] font-semibold text-muted-2">
+                {plural(s.count, "проект", "проекта", "проектов")}
+              </span>
+            </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-[15px] font-semibold leading-snug text-fg">
+                {s.title}
+              </span>
+              <span className="text-[13px] font-medium text-muted">
+                порог {s.limit} дн. · нажмите, чтобы увидеть список
+              </span>
+            </span>
+            <span className="flex flex-col items-end leading-tight max-sm:hidden">
+              <span className="whitespace-nowrap text-[13px] font-bold tabular-nums text-bad">
+                {days(s.max)}
+              </span>
+              <span className="text-[11px] font-medium text-muted-2">
+                дольше всех
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function SignalPanel({
+  code, signal, onClose,
+}: {
+  code: string;
+  signal: RgsSignal;
+  onClose: () => void;
+}) {
+  return (
+    <SidePanel
+      onClose={onClose}
+      eyebrow={`Сигнал · ${signal.count} ${plural(
+        signal.count, "проект", "проекта", "проектов",
+      )}`}
+      title={signal.title}
+      width={560}
+      gap={12}
+    >
+      <div className="flex flex-col">
+        {signal.items.map((r) => (
+          <Link
+            key={r.id}
+            to={`${rgsUrl(code, "products")}?item=${r.id}`}
+            className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-1 py-2.5 text-[13px] text-fg hover:bg-subtle hover:text-fg"
+          >
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-semibold">{r.tm}</span>
+              <span className="truncate text-[11px] text-faint">{r.sub}</span>
+            </span>
+            <span className="truncate text-muted">{r.manager ?? "—"}</span>
+            <span className="font-semibold tabular-nums text-neg">
+              {days(r.days)}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </SidePanel>
   );
 }
 
@@ -156,7 +310,9 @@ function Stages({ d }: { d: RgsOverview }) {
               {s.fact ?? "—"}
             </span>
             <span>
-              <TonePill tone={s.tone}>{TONE_LABEL[s.tone]}</TonePill>
+              <TonePill tone={s.tone}>
+                {s.norm == null && s.fact != null ? "без нормы" : TONE_LABEL[s.tone]}
+              </TonePill>
             </span>
           </div>
         ))}
@@ -172,78 +328,154 @@ function Stages({ d }: { d: RgsOverview }) {
 }
 
 function RuDue({ d, code }: { d: RgsOverview; code: string }) {
-  const days = Object.values(d.ru_days);
-  const range = [...new Set(days)].join(" / ");
+  const range = [...new Set(Object.values(d.ru_days))].join(" / ");
+  const passed = d.ru_due.filter((r) => r.tone === "red");
+  const soon = d.ru_due.filter((r) => r.tone !== "red");
   return (
-    <section className="anim-rise flex min-w-0 flex-col gap-3 rounded-card bg-rgs-ink px-6 py-6 text-white">
+    <section className="anim-rise flex min-w-0 flex-col gap-5 rounded-card bg-rgs-ink px-6 py-6 text-white max-md:px-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[19px] font-semibold tracking-[-0.01em]">
-          Срок РУ: план прошёл или близко
+        <span className="text-[19px] font-bold tracking-[-0.015em]">
+          Срок РУ
         </span>
-        <span className="text-xs text-white/60">
+        <span className="text-[13px] font-medium text-white/70">
           план = «План получение РУ» из трекера, если пусто — дата задачи + {range} дн.
-          · жёлтый за {d.ru_warn} дн.
         </span>
       </div>
-      {d.ru_due.length === 0 && (
-        <span className="text-sm text-white/70">
-          Просроченных и близких к сроку РУ нет.
-        </span>
-      )}
-      <div className="flex max-h-[420px] flex-col overflow-y-auto">
-        {d.ru_due.map((r) => (
-          <Link
-            key={r.id}
-            to={`${rgsUrl(code, "products")}?item=${r.id}`}
-            className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_96px_minmax(0,1fr)] items-center gap-3 border-t border-ink-line py-2.5 text-[13px] text-white hover:bg-white/[0.04] hover:text-white"
-          >
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate font-semibold">{r.tm}</span>
-              <span className="truncate text-[11px] text-white/50">{r.sub}</span>
-            </span>
-            <span className="truncate text-white/70">{r.manager ?? "—"}</span>
-            <span className="tabular-nums">{formatDate(r.plan)}</span>
-            <span
-              className={clsx(
-                "font-semibold tabular-nums",
-                r.tone === "red" ? "text-neg-on-ink" : "text-cat-watch",
-              )}
-            >
-              {r.days != null && r.days < 0
-                ? `просрочено ${-r.days} ${plural(-r.days, "день", "дня", "дней")}`
-                : `осталось ${r.days} ${plural(r.days ?? 0, "день", "дня", "дней")}`}
-            </span>
-          </Link>
-        ))}
+      <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
+        <RuColumn
+          code={code}
+          rows={passed}
+          title="План прошёл"
+          note="РУ нет, плановая дата уже позади"
+          empty="Просроченных РУ нет."
+          accent="text-neg-on-ink"
+          dot="bg-neg-on-ink"
+        />
+        <RuColumn
+          code={code}
+          rows={soon}
+          title="Скоро срок"
+          note={`до плана ${d.ru_warn} дн. и меньше`}
+          empty="В ближайшие недели сроков нет."
+          accent="text-cat-watch"
+          dot="bg-cat-watch"
+        />
       </div>
     </section>
   );
 }
 
+function RuColumn({
+  code, rows, title, note, empty, accent, dot,
+}: {
+  code: string;
+  rows: RgsOverview["ru_due"];
+  title: string;
+  note: string;
+  empty: string;
+  accent: string;
+  dot: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-[18px] bg-white/[0.06] px-[18px] pb-2 pt-[18px]">
+      <div className="flex items-end justify-between gap-3 border-b border-ink-line pb-3">
+        <span className="flex flex-col gap-1">
+          <span className="flex items-center gap-2 text-base font-bold">
+            <span className={clsx("size-[9px] rounded-full", dot)} />
+            {title}
+          </span>
+          <span className="text-[12.5px] font-medium text-white/70">{note}</span>
+        </span>
+        <span
+          className={clsx(
+            "text-[44px] font-bold leading-[0.9] tracking-[-0.03em] tabular-nums",
+            rows.length ? accent : "text-white/35",
+          )}
+        >
+          {rows.length}
+        </span>
+      </div>
+      {rows.length === 0 ? (
+        <span className="py-3 text-[13px] font-medium text-white/70">{empty}</span>
+      ) : (
+        <div className="flex max-h-[340px] flex-col overflow-y-auto">
+          {rows.map((r) => {
+            const n = Math.abs(r.days ?? 0);
+            return (
+              <Link
+                key={r.id}
+                to={`${rgsUrl(code, "products")}?item=${r.id}`}
+                className="tr-soft grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border-b border-white/[0.08] px-1 py-[11px] text-white last:border-b-0 hover:bg-white/[0.06] hover:text-white"
+              >
+                <span className="flex min-w-0 flex-col gap-0.5 leading-tight">
+                  <span className="truncate text-sm font-bold">{r.tm}</span>
+                  <span className="truncate text-xs text-white/60">
+                    {[r.manager, r.sub].filter(Boolean).join(" · ")}
+                  </span>
+                </span>
+                <span className="flex flex-col items-end gap-0.5 leading-tight">
+                  <span className={clsx("text-sm font-bold tabular-nums", accent)}>
+                    {r.tone === "red" ? "−" : ""}
+                    {days(n)}
+                  </span>
+                  <span className="text-[11.5px] font-medium tabular-nums text-white/60">
+                    план {formatDate(r.plan)}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Funnel({ d }: { d: RgsOverview }) {
   const max = Math.max(1, ...d.funnel.map((f) => f.count));
+  const total = d.funnel.reduce((sum, f) => sum + f.count, 0);
   return (
-    <SectionCard title="Где сейчас проекты" note="По датам из трекера, не по колонке «статус»">
-      <div className="flex flex-col gap-2.5">
-        {d.funnel.map((f) => (
+    <Card
+      title="Где сейчас проекты"
+      note="По датам из трекера, не по колонке «статус»"
+      right={<Eyebrow>{total} в работе</Eyebrow>}
+    >
+      <div className="flex flex-col">
+        {d.funnel.map((f, i) => (
           <div
             key={f.key}
-            className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_32px] items-center gap-3 text-[13px]"
+            className="relative grid grid-cols-[28px_minmax(0,1fr)_44px] items-center gap-3.5 py-2.5"
           >
-            <span className="flex flex-col leading-tight">
-              {f.name}
-              <span className="text-[11px] text-faint">{f.codes}</span>
-            </span>
-            <span className="block h-2.5 rounded-full bg-track">
+            {i < d.funnel.length - 1 && (
               <span
-                className="block h-full rounded-full bg-accent-bar"
-                style={{ width: `${(f.count / max) * 100}%` }}
+                aria-hidden
+                className="absolute bottom-[-10px] left-[13px] top-[38px] w-0.5 bg-line-strong"
               />
+            )}
+            <span
+              className={clsx(
+                "relative z-[1] flex size-7 items-center justify-center rounded-full text-xs font-bold",
+                f.count ? "bg-accent-tint text-accent" : "bg-track text-faint",
+              )}
+            >
+              {i + 1}
+            </span>
+            <span className="flex min-w-0 flex-col gap-[7px]">
+              <span className="text-sm font-semibold text-fg">
+                {f.name}{" "}
+                <span className="text-xs font-medium text-muted-2">{f.codes}</span>
+              </span>
+              <span className="block h-1.5 overflow-hidden rounded-full bg-track">
+                <span
+                  className="block h-full rounded-full bg-accent-bar"
+                  style={{ width: `${(f.count / max) * 100}%` }}
+                />
+              </span>
             </span>
             <span
               className={clsx(
-                "text-right font-semibold tabular-nums",
-                !f.count && "text-faintest",
+                "text-right text-[22px] font-bold tabular-nums",
+                f.count ? "text-fg" : "text-faintest",
               )}
             >
               {f.count}
@@ -251,30 +483,32 @@ function Funnel({ d }: { d: RgsOverview }) {
           </div>
         ))}
       </div>
-    </SectionCard>
+    </Card>
   );
 }
 
 function Durations({ d }: { d: RgsOverview }) {
   return (
-    <SectionCard title="Сколько длится каждый этап" note="Медиана, дней">
-      <div className="grid grid-cols-4 gap-3 max-lg:grid-cols-2">
+    <Card title="Сколько длится каждый этап" note="Медиана, дней" className="gap-2">
+      <div className="flex flex-col">
         {d.durations.map((t) => (
           <div
             key={t.key}
-            className="flex flex-col gap-1 rounded-inner bg-subtle px-4 py-4"
+            className="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3.5 border-t border-line py-3.5 first:border-t-0"
           >
-            <span className="text-[30px] font-semibold leading-none text-rgs-ink tabular-nums">
+            <span className="text-[34px] font-bold leading-none tracking-[-0.03em] text-rgs-ink tabular-nums">
               {t.median ?? "—"}
             </span>
-            <span className="text-[13px] text-muted">{t.label}</span>
-            <span className="text-xs text-faint">
-              среднее {t.mean ?? "—"} · позиций {t.count}
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="text-sm font-semibold text-fg">{t.label}</span>
+              <span className="text-[12.5px] font-medium text-muted">
+                среднее {t.mean ?? "—"} · позиций {t.count}
+              </span>
             </span>
           </div>
         ))}
       </div>
-    </SectionCard>
+    </Card>
   );
 }
 
@@ -287,19 +521,34 @@ function Months({
   const items = d.months.items;
   const overdue = d.months.overdue;
   const max = Math.max(1, overdue, ...items.map((m) => m.count));
-  const days = [...new Set(Object.values(d.ru_days))].join(" / ");
+  const range = [...new Set(Object.values(d.ru_days))].join(" / ");
   return (
-    <SectionCard
+    <Card
       title="Когда получим РУ"
-      right={
-        <span className="text-xs text-faint">
-          План РУ = «План получение РУ» из трекера, если пусто — дата задачи + {days} дн.
-          · без плана: {d.months.no_plan}
+      note={
+        <>
+          По плановой дате РУ · без плана: {d.months.no_plan}
           {d.months.later > 0 && ` · позже: ${d.months.later}`}
+        </>
+      }
+      right={
+        <span className="flex gap-4 text-[12.5px] font-medium text-muted">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-bad" />
+            просрочено
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-rgs-ink" />
+            этот год
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-[3px] bg-accent-bar" />
+            дальше
+          </span>
         </span>
       }
     >
-      <div className="flex h-[200px] items-end gap-2 border-b border-line-strong">
+      <div className="flex gap-2">
         <Bar
           count={overdue}
           max={max}
@@ -307,55 +556,52 @@ function Months({
           className="bg-bad"
           onClick={() => onPick(OVERDUE)}
           index={0}
+          label={<span className="text-bad">уже<br />просрочено</span>}
+          wide
         />
-        <span aria-hidden className="mb-1 h-24 w-px shrink-0 bg-line-strong" />
+        <span aria-hidden className="mx-1 w-px shrink-0 bg-line-strong" />
         {items.map((m, i) => (
           <Bar
             key={m.month}
             count={m.count}
             max={max}
             title={`${monthTitle(m.month)}: ${m.count}`}
-            className={m.this_year ? "bg-rgs-ink" : "bg-lime"}
+            className={m.this_year ? "bg-rgs-ink" : "bg-accent-bar"}
             onClick={() => onPick(m.month)}
             index={i + 1}
+            label={
+              <>
+                {monthShort(m.month)}
+                {(i === 0 || m.month.endsWith("-01")) && (
+                  <><br />{m.month.slice(0, 4)}</>
+                )}
+              </>
+            }
           />
         ))}
       </div>
-      <div className="-mt-3 flex gap-2">
-        <span className="flex flex-1 flex-col items-center text-center text-[11px] font-medium leading-tight text-bad">
-          Уже
-          <span>просрочено</span>
-        </span>
-        <span aria-hidden className="w-px shrink-0" />
-        {items.map((m, i) => (
-          <span
-            key={m.month}
-            className="flex flex-1 flex-col items-center text-[11px] leading-tight text-muted-2"
-          >
-            {monthShort(m.month)}
-            {(i === 0 || m.month.endsWith("-01")) && (
-              <span>{m.month.slice(0, 4)}</span>
-            )}
-          </span>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2.5">
         {d.months.totals.map((t) => (
           <span
             key={t.label}
-            className="rounded-full bg-subtle px-3 py-1.5 text-[13px] text-muted"
+            className="flex flex-col gap-0.5 rounded-[14px] bg-subtle px-3.5 py-2.5"
           >
-            {t.month ? `К концу ${monthEnd(t.month)}` : t.label}:{" "}
-            <b className="font-semibold text-fg">{t.count} РУ</b>
+            <b className="text-xl font-bold tabular-nums text-fg">{t.count} РУ</b>
+            <span className="text-xs font-medium text-muted">
+              {t.month ? `К концу ${monthEnd(t.month)}` : t.label}
+            </span>
           </span>
         ))}
       </div>
-    </SectionCard>
+      <span className="text-xs font-medium text-muted-2">
+        План РУ = «План получение РУ» из трекера, если пусто — дата задачи + {range} дн.
+      </span>
+    </Card>
   );
 }
 
 function Bar({
-  count, max, title, className, onClick, index,
+  count, max, title, className, onClick, index, label, wide = false,
 }: {
   count: number;
   max: number;
@@ -363,6 +609,8 @@ function Bar({
   className: string;
   onClick: () => void;
   index: number;
+  label: ReactNode;
+  wide?: boolean;
 }) {
   return (
     <button
@@ -370,31 +618,45 @@ function Bar({
       disabled={!count}
       title={title}
       onClick={onClick}
-      className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5 border-0 bg-transparent p-0 disabled:cursor-default"
-    >
-      {count > 0 && (
-        <span className="text-[15px] font-semibold tabular-nums">{count}</span>
+      className={clsx(
+        "group flex min-w-0 flex-col items-center gap-2 border-0 bg-transparent p-0 disabled:cursor-default",
+        wide ? "flex-[1.3]" : "flex-1",
       )}
-      <span
-        className={clsx(
-          "bar-y tr-soft w-full max-w-11 rounded-t-lg group-enabled:group-hover:opacity-80",
-          count === 0 ? "bg-seg" : className,
-        )}
-        style={{
-          height: count ? `${(count / max) * 130}px` : "3px",
-          animationDelay: `${index * 25}ms`,
-        }}
-      />
+    >
+      <span className="flex h-[190px] w-full flex-col items-center justify-end gap-2">
+        <span
+          className={clsx(
+            "text-sm font-bold tabular-nums",
+            count ? "text-fg" : "text-transparent",
+          )}
+        >
+          {count}
+        </span>
+        <span
+          className={clsx(
+            "bar-y tr-soft w-full max-w-11 group-enabled:group-hover:opacity-80",
+            count === 0 ? "rounded bg-track" : clsx("rounded-b rounded-t-[10px]", className),
+          )}
+          style={{
+            height: count ? `${Math.max(6, (count / max) * 150)}px` : "4px",
+            animationDelay: `${index * 25}ms`,
+          }}
+        />
+      </span>
+      <span className="min-h-[30px] text-center text-xs font-semibold leading-tight text-muted">
+        {label}
+      </span>
     </button>
   );
 }
 
 function Stopped({ d, onOpen }: { d: RgsOverview; onOpen: () => void }) {
   return (
-    <div className="flex items-center justify-between rounded-card bg-surface px-6 py-4 text-sm">
-      <span className="font-medium">
-        Остановлено: {d.stopped}
-        <span className="ml-2 text-xs font-normal text-faint">
+    <div className="anim-rise flex items-center justify-between gap-3 rounded-[18px] bg-surface px-6 py-4">
+      <span className="flex flex-wrap items-baseline gap-x-2.5 text-[15px] font-semibold text-fg">
+        Остановлено
+        <b className="text-lg font-bold tabular-nums">{d.stopped}</b>
+        <span className="text-[13px] font-medium text-muted">
           в KPI и блоках выше не учитываются
         </span>
       </span>
@@ -402,9 +664,9 @@ function Stopped({ d, onOpen }: { d: RgsOverview; onOpen: () => void }) {
         <button
           type="button"
           onClick={onOpen}
-          className="border-0 bg-transparent p-0 text-[13px] font-medium text-accent hover:text-accent-hover"
+          className="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-accent hover:text-accent-hover"
         >
-          Открыть список
+          Открыть список →
         </button>
       )}
     </div>

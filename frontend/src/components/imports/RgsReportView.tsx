@@ -8,7 +8,7 @@ const KIND_LABEL: Record<string, string> = {
   unknown: "Код статуса",
   order: "Порядок дат",
   future: "Дата в будущем",
-  no_plan: "Нет «Пл ПД»",
+  no_task: "Нет даты задачи",
   no_category: "Нет категории",
   step: "Срок шага",
 };

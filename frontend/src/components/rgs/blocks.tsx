@@ -47,7 +47,10 @@ export function NormBar({
   return (
     <span className="relative block h-3 rounded-full bg-track">
       <span
-        className={clsx("block h-full rounded-full", TONE_BAR[tone])}
+        className={clsx(
+          "block h-full rounded-full",
+          norm == null ? "bg-accent-soft" : TONE_BAR[tone],
+        )}
         style={{ width: `${width}%` }}
       />
       {mark != null && (

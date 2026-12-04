@@ -118,6 +118,7 @@ export interface RgsOverview {
   categories: Record<string, number>;
   in_work: number;
   kpis: RgsKpi[];
+  signals: RgsSignal[];
   stages: RgsStageAvg[];
   durations: RgsDuration[];
   ru_due: RgsRuDue[];
@@ -130,6 +131,21 @@ export interface RgsOverview {
     totals: { label: string; count: number; month?: string }[];
   };
   stopped: number;
+}
+
+export interface RgsSignal {
+  key: string;
+  title: string;
+  limit: number;
+  count: number;
+  max: number;
+  items: {
+    id: number;
+    tm: string;
+    sub: string;
+    manager: string | null;
+    days: number;
+  }[];
 }
 
 export interface RgsVariant {
@@ -174,7 +190,7 @@ export interface RgsRow {
   status_code: string | null;
   status_by_date: string | null;
   status_issue: boolean;
-  plan_submit: string | null;
+  submit_due: string | null;
   submitted: string | null;
   delay: RgsSpan;
   cycle: RgsSpan;
@@ -201,7 +217,6 @@ export interface RgsProduct extends RgsRow {
   owner: string | null;
   applicant: string | null;
   status_label: string | null;
-  shift: number | null;
   ru_term: number | null;
   steps: RgsStep[];
   dossier_req: string | null;
@@ -214,7 +229,6 @@ export interface RgsProduct extends RgsRow {
   docs: { name: string; ok: boolean }[];
   sheet: string | null;
   row: number | null;
-  plan_moves: { at: string; old: string; new: string }[];
 }
 
 export interface RgsSnapshot {

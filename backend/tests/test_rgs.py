@@ -9,7 +9,7 @@ from openpyxl import Workbook, load_workbook
 from backend import config
 from backend.services.rgs import analytics as an
 from backend.services.rgs import headers as hd
-from backend.services.rgs.history import item_key
+from backend.services.rgs.norms import Norms, parse
 from backend.services.rgs.reader import read_rgs
 from backend.services.rgs.status import known_status
 
@@ -153,12 +153,12 @@ def test_statuses():
 
 def test_old_dates_are_empty(tmp_path):
     path = tracker(tmp_path / "t.xlsx", extra={
-        "DEXAPAIN": {13: date(1900, 1, 5)},
+        "DEXAPAIN": {14: date(1900, 1, 5)},
     })
     result = read_rgs(path)
     row = next(i for i in result.items if i["tm"] == "DEXAPAIN")
-    assert row["plan_submit"] is None
-    assert result.report["bad_dates"] == {"plan_submit": 1}
+    assert row["submitted"] is None
+    assert result.report["bad_dates"] == {"submitted": 1}
 
 
 def test_design_cases(tmp_path):
@@ -168,9 +168,9 @@ def test_design_cases(tmp_path):
     neuro = by[("NEUROCRIN", "5 MG / ML")]
     assert neuro.status.by_date == "dhp2" and neuro.status.issue
     assert (neuro.cycle.fact, neuro.cycle.tone) == (234, "red")
-    assert (neuro.delay.fact, neuro.delay.tone) == (44, "red")
-    assert by[("LOXICAM", "8 MG / 2 ML")].delay.out()["tone"] == "amb"
-    assert by[("LOXICAM", "8 MG / 2 ML")].delay.fact == 10
+    assert (neuro.delay.fact, neuro.delay.tone) == (144, "red")
+    assert neuro.due == date(2026, 2, 19)
+    assert by[("LOXICAM", "8 MG / 2 ML")].delay.fact == 84
     assert neuro.spans["e4"].fact == 32 and neuro.spans["e4"].tone == "grn"
     assert neuro.spans["e5"].fact == 55 and neuro.spans["e5"].tone == "grn"
     finoterb = by[("FINOTERB", "250 MG")]
@@ -235,10 +235,10 @@ def test_design_kpis(tmp_path):
     data = an.overview(items, settings(split=False), an.Scope())
     kpis = {k["key"]: (k["value"], k["tone"]) for k in data["kpis"]}
     assert kpis == {
-        "k1": (0, "red"), "k2": (286, "red"), "k3": (32, "red"),
-        "k4": (6, "red"), "k5": (None, "na"), "k6": (70, "red"),
+        "k1": (0, "red"), "k2": (286, "red"), "k3": (196, "red"),
+        "k4": (0, "grn"), "k7": (6, "red"), "k5": (None, "na"),
     }
-    assert data["kpis"][0]["base"] == "0 из 4 с планом"
+    assert data["kpis"][0]["base"] == "0 из 10 поданных"
     assert [f["count"] for f in data["funnel"]] == [0, 0, 1, 9, 0]
     assert "managers" not in data and "checks" not in data
     assert [r["days"] for r in data["ru_due"]] == [-80, -80, -80, -62,
@@ -280,7 +280,7 @@ def test_data_checks():
     }
     planless = an.Item(id=2, tm="Y", category="M", status_code="dc")
     assert [c["kind"] for c in an.evaluate(planless, s).checks] == [
-        "no_plan",
+        "no_task",
     ]
 
 
@@ -288,20 +288,17 @@ def test_running_stage_and_delay():
     s = settings()
     item = an.Item(
         id=1, tm="X", category="M", task_date=date(2026, 1, 1),
-        plan_submit=date(2026, 10, 27), submitted=date(2026, 3, 1),
-        exp1_paid=None,
+        submitted=date(2026, 3, 1), exp1_paid=None,
     )
     ev = an.evaluate(item, s)
     assert ev.spans["e4"].running and ev.spans["e4"].fact == 270
     assert ev.spans["e4"].tone == "red"
     ahead = an.evaluate(an.Item(
-        id=2, tm="Y", category="M", task_date=date(2026, 1, 1),
-        plan_submit=date(2027, 1, 1),
+        id=2, tm="Y", category="M", task_date=date(2026, 10, 27),
     ), s)
     assert ahead.delay.fact == 0 and ahead.delay.tone == "grn"
     late = an.evaluate(an.Item(
-        id=3, tm="Z", category="M", task_date=date(2026, 1, 1),
-        plan_submit=date(2026, 10, 27),
+        id=3, tm="Z", category="M", task_date=date(2026, 7, 29),
     ), s)
     assert (late.delay.fact, late.delay.tone) == (30, "amb")
 
@@ -449,43 +446,89 @@ async def test_own_rows_only(env):
     assert export.status_code == 403
 
 
-def test_item_key():
-    plain = an.Item(id=1, tm="Neurocrin", form="INJ", dose="5 MG")
-    assert item_key(plain) == "tm:neurocrin|inj|5 mg|"
-    assert item_key(an.Item(id=2, tm="X", erp_id=" 9927 ")) == "erp:9927"
-
-
-async def test_plan_move_and_history(env, tmp_path, today):
-    await _upload(env, tracker(tmp_path / "a.xlsx"), when="2026-11-09")
-    moved = tracker(tmp_path / "b.xlsx", extra={
-        "LOXICAM": {13: date(2026, 6, 25)},
-        "PANOLECT": {6: "dhp2", 20: date(2026, 11, 20)},
-        "NEUROCRIN": {14: date(2026, 7, 13)},
-    })
-    owner = await _upload(env, moved, when="2026-11-23")
-    products = (await owner.get(
-        "/api/rgs/AZ/products", params={"q": "LOXICAM"},
-    )).json()
-    card = (await owner.get(
-        f"/api/rgs/AZ/products/{products['items'][0]['id']}",
-    )).json()
-    assert card["plan_moves"] == [{
-        "at": "2026-11-23", "old": "2026-06-20", "new": "2026-06-25",
-    }]
-    assert card["delay"]["fact"] == 5
-    snaps = (await owner.get("/api/rgs/AZ/snapshots")).json()["items"]
-    assert len(snaps) == 2 and snaps[0]["current"]
-    removed = await owner.delete(f"/api/imports/{snaps[0]['id']}")
-    assert removed.status_code in (200, 204)
-    card = (await owner.get(
-        f"/api/rgs/AZ/products/{products['items'][0]['id'] - 10}",
-    )).json()
-    assert card["plan_moves"] == []
-
-
 async def test_removed_endpoints(env, tmp_path, today):
     owner = await _upload(env, tracker(tmp_path / "a.xlsx"))
     gone = await owner.get("/api/rgs/AZ/kpi")
     assert gone.status_code == 404
     gone = await owner.get("/api/rgs/AZ/changes")
     assert gone.status_code == 404
+
+
+def test_invoice_and_payment_stages():
+    item = an.Item(
+        id=1, tm="X", category="M", task_date=date(2026, 1, 1),
+        submitted=date(2026, 3, 1), exp1_invoice=date(2026, 3, 11),
+        exp1_paid=date(2026, 3, 18),
+    )
+    assert an.invoice_wait(item) == 10
+    assert an.payment_days(item) == 7
+    item.exp2_invoice = date(2026, 5, 1)
+    item.exp2_paid = date(2026, 5, 6)
+    assert an.payment_days(item) == 12
+    other = an.Item(
+        id=2, tm="Y", category="M", task_date=date(2026, 1, 1),
+        submitted=date(2026, 3, 1), exp1_invoice=date(2026, 3, 21),
+    )
+    data = an.overview([item, other], settings(), an.Scope())
+    stages = {x["key"]: x for x in data["stages"]}
+    assert (stages["inv1"]["fact"], stages["inv1"]["count"]) == (15, 2)
+    assert (stages["pay"]["fact"], stages["pay"]["count"]) == (12, 1)
+    assert stages["pay"]["norm"] is None and stages["pay"]["tone"] == "na"
+    assert [x["key"] for x in data["stages"]].index("inv1") == 3
+
+
+def test_days_at_registrar():
+    s = settings()
+    waiting = an.Item(
+        id=1, tm="X", category="M", task_date=date(2026, 1, 1),
+        submitted=date(2026, 11, 1),
+    )
+    done = an.Item(
+        id=2, tm="Y", category="M", task_date=date(2026, 1, 1),
+        submitted=date(2026, 3, 1), ru_date=date(2026, 9, 1),
+    )
+    assert an.at_registrar(waiting, s) == 25
+    assert an.at_registrar(done, s) is None
+    data = an.overview([waiting, done], s, an.Scope())
+    reg = next(x for x in data["stages"] if x["key"] == "reg")
+    assert (reg["fact"], reg["count"]) == (25, 1)
+
+
+def test_signals():
+    s = settings(split=False)
+    no_invoice = an.Item(
+        id=1, tm="A", category="M", task_date=date(2025, 1, 1),
+        dossier_req=date(2025, 1, 5), dossier_analysis=date(2025, 3, 1),
+        submitted=date(2026, 8, 1),
+    )
+    fresh = an.Item(
+        id=2, tm="B", category="M", task_date=date(2025, 1, 1),
+        submitted=date(2026, 11, 1),
+    )
+    no_dossier = an.Item(
+        id=3, tm="C", category="M", task_date=date(2026, 1, 1),
+        dossier_req=date(2026, 2, 1),
+    )
+    got_ru = an.Item(
+        id=4, tm="D", category="M", task_date=date(2024, 1, 1),
+        ru_date=date(2025, 1, 1),
+    )
+    evs = [
+        an.evaluate(i, s) for i in (no_invoice, fresh, no_dossier, got_ru)
+    ]
+    out = {x["key"]: x for x in an.signals(evs, s)}
+    assert set(out) == {"s2", "s4"}
+    assert out["s4"]["items"][0]["days"] == 117
+    assert out["s4"]["title"] == (
+        "С подачи прошло больше 60 дн., 1-го инвойса нет"
+    )
+    assert out["s2"]["title"] == (
+        "Досье запросили больше 3 мес. назад, досье нет"
+    )
+    tight = settings(split=False, norms=Norms({"s4": 10}))
+    hits = an.signals([an.evaluate(fresh, tight)], tight)
+    assert [x["key"] for x in hits] == ["s4"]
+
+
+def test_signal_norm_codes():
+    assert parse([["С4", 45], ["S2", "120"]]) == {"s4": 45, "s2": 120}

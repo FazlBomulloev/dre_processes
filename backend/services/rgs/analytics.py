@@ -35,7 +35,14 @@ STAGES = (
 )
 STAGE_BY_CODE = {s[0]: s for s in STAGES}
 NEED_SPLIT = frozenset({"e2", "e3", "e23"})
-OVERVIEW_STAGES = ("e1", "e23", "t1", "e4", "e5", "e6")
+OVERVIEW_STAGES = (
+    "e1", "e23", "t1", "inv1", "pay", "e4", "e5", "e6", "reg",
+)
+UNNORMED = {
+    "inv1": ("Подача → 1-й инвойс", "dha → инвойс 1"),
+    "pay": ("Оплата экспертиз", "инвойс → оплата, 1-я + 2-я"),
+    "reg": ("У регистратора сейчас", "сегодня − подача, РУ ещё нет"),
+}
 CARD_STEPS = (
     ("task", "Задача получена", "d", "task_date", None),
     ("e1", "Комплектация", "d → dcz", "dossier_ready", "e1"),
@@ -46,17 +53,18 @@ CARD_STEPS = (
 )
 KPIS = (
     (1, "Подано в срок", "%", True,
-     "Подано не позже «Пл ПД» / все поданные с планом"),
+     "Подано не позже «дата задачи + {due} дн.» / все поданные"),
     (2, "Цикл «задача → подача»", "дн.", False,
      "Дата подачи − дата задачи, среднее по поданным"),
-    (3, "Опоздание к плану подачи", "дн.", False,
-     "Дата подачи − «Пл ПД», среднее. Без плана не считается"),
-    (4, "Срок РУ: жёлтые и красные", "", False,
-     "РУ нет, а до плана {warn} дн. и меньше или план прошёл"),
+    (3, "Опоздание к сроку подачи", "дн.", False,
+     "Дата подачи − (дата задачи + {due} дн.), среднее. Не подано — "
+     "до сегодня"),
+    (4, "Срок РУ скоро", "", False,
+     "РУ нет, до плана РУ {warn} дн. и меньше"),
+    (7, "Срок РУ прошёл", "", False,
+     "РУ нет, плановая дата РУ уже прошла"),
     (5, "РУ в плановый срок", "%", True,
      "РУ получено не позже плана / все полученные РУ"),
-    (6, "Статусы актуальны", "%", True,
-     "Статус в трекере совпадает со статусом по датам / все проекты"),
 )
 DURATIONS = (
     ("task_req", "от задачи до запроса досье",
@@ -73,6 +81,20 @@ COMMENTS = (
     ("comment_iz", "Комментарии ИЗ и ЧС"),
     ("comment_bdm", "Комментарии БДМ"),
 )
+SIGNAL_CHAIN = (
+    "task_date", "dossier_req", "dossier_ready", "submitted",
+    "exp1_invoice", "exp1_paid", "exp2_invoice", "exp2_paid", "ru_date",
+)
+SIGNALS = (
+    ("s1", "Задача получена {n} назад, досье не запрошено"),
+    ("s2", "Досье запросили {n} назад, досье нет"),
+    ("s3", "Досье есть {n}, не подано"),
+    ("s4", "С подачи прошло {n}, 1-го инвойса нет"),
+    ("s5", "1-й инвойс получен {n} назад, не оплачен"),
+    ("s6", "1-я экспертиза оплачена {n} назад, 2-го инвойса нет"),
+    ("s7", "2-й инвойс получен {n} назад, не оплачен"),
+)
+MONTH_SIGNALS = frozenset({"s2"})
 VIEWS = (*st.GROUP_KEYS, "stop", "red_cycle", "red_ru")
 MONTHS_AHEAD = 13
 OVERDUE = "overdue"
@@ -113,7 +135,6 @@ class Item:
     dossier_ready: date | None = None
     sent_registrar: date | None = None
     submitted: date | None = None
-    plan_submit: date | None = None
     ru_date: date | None = None
     plan_ru: date | None = None
     exp1_invoice: date | None = None
@@ -185,6 +206,7 @@ class Ev:
     group: str
     spans: dict[str, Span]
     delay: Span
+    due: date | None
     ru: RuPlan
     checks: list[dict]
 
@@ -297,8 +319,14 @@ def span(item: Item, code: str, s: Settings, ru: RuPlan) -> Span:
     )
 
 
+def submit_due(item: Item, s: Settings) -> date | None:
+    if item.task_date is None:
+        return None
+    return item.task_date + timedelta(days=s.norms.t1)
+
+
 def delay(item: Item, s: Settings) -> Span:
-    plan = item.plan_submit
+    plan = submit_due(item, s)
     if plan is None:
         return Span(None, None, NA)
     running = item.submitted is None
@@ -366,10 +394,13 @@ def _checks(item: Item, ev_status: Status, s: Settings) -> list[dict]:
                 "text": f"дата в будущем: {label} {_ru_date(value)}",
             })
     if (
-        item.plan_submit is None and item.submitted is None
+        item.task_date is None and item.submitted is None
         and item.ru_date is None
     ):
-        out.append({"kind": "no_plan", "text": "нет «Пл ПД» (план подачи)"})
+        out.append({
+            "kind": "no_task",
+            "text": "нет даты задачи — срок подачи не посчитать",
+        })
     if item.category not in CATEGORIES:
         out.append({
             "kind": "no_category",
@@ -397,6 +428,7 @@ def evaluate(item: Item, s: Settings) -> Ev:
         group=st.group_of(rank) or "prep",
         spans=spans,
         delay=delay(item, s),
+        due=submit_due(item, s),
         ru=ru,
         checks=[] if stop else _checks(item, info, s),
     )
@@ -428,12 +460,14 @@ def _kpi_tone(value: int | None, goal: int, red: int, up: bool) -> str:
     return GRN if value <= goal else RED if value > red else AMB
 
 
-def _kpi_values(evs: list[Ev]) -> dict[int, tuple[int | None, str]]:
+def _kpi_values(
+    evs: list[Ev], s: Settings,
+) -> dict[int, tuple[int | None, str]]:
     with_plan = [
-        e for e in evs if e.item.submitted and e.item.plan_submit
+        e for e in evs if e.item.submitted and e.item.task_date
     ]
     on_time = sum(
-        e.item.submitted <= e.item.plan_submit for e in with_plan
+        e.item.submitted <= submit_due(e.item, s) for e in with_plan
     )
     cycles = [
         e.cycle.fact for e in evs
@@ -441,31 +475,31 @@ def _kpi_values(evs: list[Ev]) -> dict[int, tuple[int | None, str]]:
     ]
     delays = [e.delay.fact for e in evs if e.delay.fact is not None]
     pending = [e for e in evs if not e.ru.got and e.ru.plan]
-    warned = sum(e.ru.tone in (AMB, RED) for e in pending)
+    soon = sum(e.ru.tone == AMB for e in pending)
+    passed = sum(e.ru.tone == RED for e in pending)
     got = [e for e in evs if e.ru.got and e.ru.plan]
     got_ok = sum((e.ru.late or 0) <= 0 for e in got)
-    fresh = sum(e.status.issue is None for e in evs)
     return {
         1: (pct(on_time, len(with_plan)), (
-            f"{on_time} из {len(with_plan)} с планом" if with_plan
-            else "нет поданных с планом"
+            f"{on_time} из {len(with_plan)} поданных" if with_plan
+            else "нет поданных с датой задачи"
         )),
         2: (rnd(mean(cycles)) if cycles else None, (
             f"среднее по {len(cycles)}" if cycles else "нет поданных"
         )),
         3: (rnd(mean(delays)) if delays else None, (
-            f"среднее по {len(delays)}" if delays else "нет плана подачи"
+            f"среднее по {len(delays)}" if delays else "нет даты задачи"
         )),
-        4: (warned if pending else None, f"из {len(pending)}"),
+        4: (soon if pending else None, f"из {len(pending)} без РУ"),
+        7: (passed if pending else None, f"из {len(pending)} без РУ"),
         5: (pct(got_ok, len(got)), (
             f"{got_ok} из {len(got)}" if got else "РУ ещё не получено"
         )),
-        6: (pct(fresh, len(evs)), f"{fresh} из {len(evs)}"),
     }
 
 
 def kpis(evs: list[Ev], s: Settings) -> list[dict]:
-    values = _kpi_values(evs)
+    values = _kpi_values(evs, s)
     out = []
     for number, label, unit, up, how in KPIS:
         goal, red = s.norms.kpi(number)
@@ -480,7 +514,9 @@ def kpis(evs: list[Ev], s: Settings) -> list[dict]:
             "goal": goal,
             "red": red,
             "up": up,
-            "how": how.format(warn=s.norms.get("ru_warn")),
+            "how": how.format(
+                warn=s.norms.get("ru_warn"), due=s.norms.t1,
+            ),
         })
     return out
 
@@ -489,10 +525,107 @@ def active_evs(items: list[Item], s: Settings, sc: Scope) -> list[Ev]:
     return [e for e in _evs(scope(items, sc), s) if not e.stop]
 
 
+def _gap(start: date | None, end: date | None) -> int | None:
+    if start is None or end is None or end < start:
+        return None
+    return (end - start).days
+
+
+def invoice_wait(item: Item) -> int | None:
+    return _gap(item.submitted, item.exp1_invoice)
+
+
+def payment_days(item: Item) -> int | None:
+    parts = [
+        days for days in (
+            _gap(item.exp1_invoice, item.exp1_paid),
+            _gap(item.exp2_invoice, item.exp2_paid),
+        )
+        if days is not None
+    ]
+    return sum(parts) if parts else None
+
+
+def at_registrar(item: Item, s: Settings) -> int | None:
+    if item.ru_date is not None:
+        return None
+    return _gap(item.submitted, s.today)
+
+
+def _unnormed(evs: list[Ev], code: str, s: Settings) -> dict:
+    name, codes = UNNORMED[code]
+    measures = {
+        "inv1": invoice_wait,
+        "pay": payment_days,
+        "reg": lambda item: at_registrar(item, s),
+    }
+    measure = measures[code]
+    facts = [
+        days for days in (measure(e.item) for e in evs) if days is not None
+    ]
+    return {
+        "key": code, "name": name, "codes": codes, "norm": None,
+        "red": None, "fact": rnd(mean(facts)) if facts else None,
+        "count": len(facts), "tone": NA,
+    }
+
+
+def _signal_of(item: Item, s: Settings) -> tuple[str, int] | None:
+    dates = [_value(item, attr, s) for attr in SIGNAL_CHAIN]
+    last = max(
+        (i for i, value in enumerate(dates) if value is not None),
+        default=None,
+    )
+    if last is None or last >= len(SIGNALS):
+        return None
+    code = SIGNALS[last][0]
+    waited = (s.today - dates[last]).days
+    if waited <= s.norms.get(code):
+        return None
+    return code, waited
+
+
+def _limit_text(code: str, days: int) -> str:
+    if code in MONTH_SIGNALS:
+        return f"больше {rnd(days / 30)} мес."
+    return f"больше {days} дн."
+
+
+def signals(evs: list[Ev], s: Settings) -> list[dict]:
+    found: dict[str, list[dict]] = defaultdict(list)
+    for e in evs:
+        hit = _signal_of(e.item, s)
+        if hit is None:
+            continue
+        code, waited = hit
+        found[code].append({
+            "id": e.item.id, "tm": e.item.tm, "sub": _sub(e.item),
+            "manager": e.manager, "days": waited,
+        })
+    out = []
+    for code, title in SIGNALS:
+        rows = sorted(found[code], key=lambda r: (-r["days"], r["tm"]))
+        if not rows:
+            continue
+        limit = s.norms.get(code)
+        out.append({
+            "key": code,
+            "title": title.format(n=_limit_text(code, limit)),
+            "limit": limit,
+            "count": len(rows),
+            "max": rows[0]["days"],
+            "items": rows,
+        })
+    return sorted(out, key=lambda x: -x["count"])
+
+
 def _stage_block(evs: list[Ev], s: Settings, cat: str | None) -> list:
     out = []
     for code in OVERVIEW_STAGES:
         if code in NEED_SPLIT and not s.split:
+            continue
+        if code in UNNORMED:
+            out.append(_unnormed(evs, code, s))
             continue
         _, name, codes, _, _ = STAGE_BY_CODE[code]
         facts = [
@@ -682,6 +815,7 @@ def overview(items: list[Item], s: Settings, sc: Scope) -> dict:
         ))),
         "in_work": len(active),
         "kpis": kpis(active, s),
+        "signals": signals(active, s),
         "stages": _stage_block(active, s, sc.cat),
         "durations": _durations([e.item for e in active]),
         "ru_due": _ru_due(active),
@@ -774,7 +908,7 @@ def _row(e: Ev) -> dict:
         "status_code": item.status_code,
         "status_by_date": e.status.by_date,
         "status_issue": e.status.issue is not None,
-        "plan_submit": _iso(item.plan_submit),
+        "submit_due": _iso(e.due),
         "submitted": _iso(item.submitted),
         "delay": e.delay.out(),
         "cycle": e.cycle.out(),
@@ -789,8 +923,8 @@ def _order(e: Ev) -> tuple:
         return (3, date.max, item.tm)
     if item.submitted:
         return (0, item.submitted, item.tm)
-    if item.plan_submit:
-        return (1, item.plan_submit, item.tm)
+    if e.due:
+        return (1, e.due, item.tm)
     return (2, date.max, item.tm)
 
 
@@ -877,9 +1011,6 @@ def _steps(e: Ev, s: Settings) -> list[dict]:
 
 def product(item: Item, s: Settings) -> dict:
     e = evaluate(item, s)
-    shift = None
-    if item.submitted and item.plan_submit:
-        shift = (item.submitted - item.plan_submit).days
     return {
         **_row(e),
         "tm_ru": item.tm_ru,
@@ -889,7 +1020,6 @@ def product(item: Item, s: Settings) -> dict:
             (lbl for c, _, lbl in st.BY_DATE if c == e.status.by_date),
             None,
         ),
-        "shift": shift,
         "ru_term": s.norms.ru(item.category),
         "steps": _steps(e, s),
         "dossier_req": _iso(item.dossier_req),

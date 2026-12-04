@@ -27,7 +27,6 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "sent_registrar": (
         "dh: отправлено регистратору", "dh", "Отправлено регистратору",
     ),
-    "plan_submit": ("Пл ПД", "План подачи (май)"),
     "submitted": ("ПД", "Подано в ГНЦЛ"),
     "ru_date": ("РУ",),
     "plan_ru": ("План получение РУ", "Пл-РУ"),
@@ -62,7 +61,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
 REQUIRED = ("tm",)
 DATE_FIELDS = (
     "task_date", "dossier_req", "dossier_analysis", "dossier_ready",
-    "sent_registrar", "plan_submit", "submitted", "ru_date", "plan_ru",
+    "sent_registrar", "submitted", "ru_date", "plan_ru",
     "exp1_invoice", "exp1_paid", "exp2_invoice", "exp2_paid", "step_due",
 )
 OPTIONAL = (

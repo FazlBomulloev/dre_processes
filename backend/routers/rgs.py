@@ -21,7 +21,7 @@ from backend.services.audit import record
 from backend.services.cache import LruCache, cached
 from backend.services.rgs import analytics as an
 from backend.services.rgs import store
-from backend.services.rgs.history import item_key, snapshot_date
+from backend.services.rgs.history import snapshot_date
 from backend.services.rgs.settings import settings
 
 log = logging.getLogger(__name__)
@@ -38,7 +38,8 @@ _TONES = {
 _EXPORT_COLUMNS = (
     "ТМ", "ТМ (рус.)", "МНН", "Форма", "Дозировка", "Упаковка",
     "Категория", "Производитель", "Менеджер", "Статус", "Статус по датам",
-    "Пл ПД", "Подано", "Сдвиг, дн.", "Цикл до подачи, дн.",
+    "Срок подачи", "Подано", "Опоздание к сроку, дн.",
+    "Цикл до подачи, дн.",
     "Цикл до подачи", "План РУ", "До плана РУ, дн.", "План РУ: цвет",
     "Следующий шаг", "Срок шага", "Код причины", "JS / IZ (Comments)",
     "Комментарии ИЗ и ЧС", "Комментарии БДМ",
@@ -262,15 +263,11 @@ def _export_book(evs: list[an.Ev], s: an.Settings) -> bytes:
     ws.append(list(_EXPORT_COLUMNS))
     for e in evs:
         i = e.item
-        shift = (
-            (i.submitted - i.plan_submit).days
-            if i.submitted and i.plan_submit else None
-        )
         ws.append([
             i.tm, i.tm_ru, i.generic, i.form, i.dose, i.pack, i.category,
             i.manufacturer, e.manager, i.status_code, e.status.by_date,
-            _date_cell(ws, i.plan_submit), _date_cell(ws, i.submitted),
-            shift, e.cycle.fact, _TONES[e.cycle.tone],
+            _date_cell(ws, e.due), _date_cell(ws, i.submitted),
+            e.delay.fact, e.cycle.fact, _TONES[e.cycle.tone],
             _date_cell(ws, e.ru.plan), e.ru.days, _TONES[e.ru.tone],
             i.next_step, _date_cell(ws, i.step_due), i.reason_code,
             i.comment, i.comment_iz, i.comment_bdm,
@@ -312,25 +309,11 @@ async def export_products(
 
 
 @router.get("/products/{item_id}")
-async def product(
-    item_id: int,
-    t: Tracker = Depends(tracker),
-    db: AsyncSession = Depends(get_db),
-):
+async def product(item_id: int, t: Tracker = Depends(tracker)):
     item = next((i for i in t.items if i.id == item_id), None)
     if item is None:
         raise HTTPException(404, "Препарат не найден")
-    moves = await store.moves_for(db, t.market.id, item_key(item))
-    return {
-        **an.product(item, t.settings),
-        "plan_moves": [
-            {
-                "at": m.at.isoformat(), "old": m.old.isoformat(),
-                "new": m.new.isoformat(),
-            }
-            for m in moves
-        ],
-    }
+    return an.product(item, t.settings)
 
 
 def _snapshot_out(imp: Import) -> dict:

@@ -96,7 +96,6 @@ export const FIELD_LABELS: Record<string, string> = {
   dossier_ready: "Досье готово (dcz)",
   sent_registrar: "Отправлено регистратору (dh)",
   submitted: "Подано (ПД)",
-  plan_submit: "План подачи (Пл ПД)",
   ru_date: "Дата РУ",
   next_step: "Следующий шаг",
   step_due: "Срок шага",

@@ -19,7 +19,7 @@ EXTRA_LIMIT = 300
 MIN_YEAR = 2000
 EXPECTED = (
     "generic", "form", "dose", "category", "owner", "manufacturer",
-    "status_code", "task_date", "plan_submit", "submitted", "exp1_paid",
+    "status_code", "task_date", "submitted", "exp1_paid",
     "exp2_paid", "ru_date",
 )
 _TRUTHY_EMPTY = frozenset({"0", "-", "—", "нет", "no", "false", "❌"})

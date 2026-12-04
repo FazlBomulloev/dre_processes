@@ -180,7 +180,6 @@ class RgsItem(Base):
     dossier_ready = Column(Date, nullable=True)
     sent_registrar = Column(Date, nullable=True)
     submitted = Column(Date, nullable=True)
-    plan_submit = Column(Date, nullable=True)
     ru_date = Column(Date, nullable=True)
     plan_ru = Column(Date, nullable=True)
     exp1_invoice = Column(Date, nullable=True)
@@ -195,23 +194,6 @@ class RgsItem(Base):
     comment_iz = Column(Text, nullable=True)
     comment_bdm = Column(Text, nullable=True)
     extra_json = Column(Text, nullable=True)
-
-
-class RgsPlanMove(Base):
-    __tablename__ = "rgs_plan_moves"
-
-    id = Column(Integer, primary_key=True)
-    market_id = Column(
-        Integer, ForeignKey("markets.id", ondelete="CASCADE"),
-        nullable=False, index=True,
-    )
-    import_id = Column(Integer, nullable=False, index=True)
-    at = Column(Date, nullable=False)
-    key = Column(String(400), nullable=False, index=True)
-    tm = Column(String(300), nullable=False)
-    owner = Column(String(100), nullable=True)
-    old = Column(Date, nullable=False)
-    new = Column(Date, nullable=False)
 
 
 class AuditLog(Base):

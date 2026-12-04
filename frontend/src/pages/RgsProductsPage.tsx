@@ -206,7 +206,7 @@ function Table({
             <th className="px-3 py-2.5 font-normal">Препарат</th>
             <th className="px-3 py-2.5 font-normal">Менеджер</th>
             <th className="px-3 py-2.5 font-normal">Статус</th>
-            <th className="px-3 py-2.5 font-normal">Подача: план → факт</th>
+            <th className="px-3 py-2.5 font-normal">Подача: срок → факт</th>
             <th className="px-3 py-2.5 font-normal">Цикл до подачи</th>
             <th className="px-3 py-2.5 font-normal">План РУ</th>
           </tr>
@@ -257,10 +257,10 @@ function Table({
               <td className="whitespace-nowrap px-3 py-3">
                 <span className="flex flex-col items-start gap-1">
                   <span className="tabular-nums text-muted">
-                    {formatDate(r.plan_submit)} → {formatDate(r.submitted)}
+                    {formatDate(r.submit_due)} → {formatDate(r.submitted)}
                   </span>
                   {r.delay.fact == null ? (
-                    <TonePill tone="na">нет плана</TonePill>
+                    <TonePill tone="na">нет даты задачи</TonePill>
                   ) : (
                     <TonePill tone={r.delay.tone}>
                       {signed(r.delay.fact)} дн.
@@ -347,28 +347,14 @@ function CardBody({ p }: { p: RgsProduct }) {
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <Box label="Пл ПД" value={formatDate(p.plan_submit)} />
+        <Box label="Срок подачи" value={formatDate(p.submit_due)} />
         <Box label="Подано" value={formatDate(p.submitted)} />
         <Box
-          label="Сдвиг"
-          value={p.shift == null ? "—" : `${signed(p.shift)} дн.`}
-          dot={p.shift == null ? undefined : p.delay.tone}
+          label="Опоздание"
+          value={p.delay.fact == null ? "—" : `${signed(p.delay.fact)} дн.`}
+          dot={p.delay.fact == null ? undefined : p.delay.tone}
         />
       </div>
-      {p.plan_moves.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-inner bg-ink-glass px-4 py-3 text-[13px]">
-          <b className="font-semibold">
-            План подачи переносился {p.plan_moves.length}{" "}
-            {p.plan_moves.length === 1 ? "раз" : p.plan_moves.length < 5 ? "раза" : "раз"}
-          </b>
-          {p.plan_moves.map((m, n) => (
-            <span key={n} className="tabular-nums text-white/70">
-              {formatDate(m.old)} → {formatDate(m.new)}
-              <span className="text-white/45"> · загрузка {formatDate(m.at)}</span>
-            </span>
-          ))}
-        </div>
-      )}
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="text-left text-[11px] text-white/50">

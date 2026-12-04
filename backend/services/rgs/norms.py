@@ -14,12 +14,16 @@ DEFAULTS: dict[str, int] = {
     "k3_goal": 0, "k3_red": 30,
     "k4_goal": 0, "k4_red": 2,
     "k5_goal": 70, "k5_red": 50,
-    "k6_goal": 100, "k6_red": 90,
+    "k7_goal": 0, "k7_red": 2,
+    "s1": 30, "s2": 90, "s3": 180, "s4": 60, "s5": 30, "s6": 120,
+    "s7": 30,
 }
 DERIVED = ("k2_goal", "k2_red")
 KNOWN = frozenset((*DEFAULTS, *DERIVED))
 _WORDS = (("ру_", "ru_"), ("_цель", "_goal"), ("_красный", "_red"))
-_LATIN = str.maketrans({"е": "e", "к": "k", "д": "d", "м": "m"})
+_LATIN = str.maketrans({
+    "е": "e", "к": "k", "д": "d", "м": "m", "с": "s",
+})
 
 
 def red_at(value: int) -> int:

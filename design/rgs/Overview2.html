@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>RGS · Обзор — новый вид</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#f4f4f1;--surface:#fff;--subtle:#f6f6f3;--track:#ecece7;
+  --line:#ececE8;--line-strong:#e0e0db;
+  --fg:#111317;--fg-2:#2a2d34;--muted:#4a4e57;--faint:#6b6f78;
+  --ink:#1f2a4d;--ink-2:#2a3760;
+  --accent:oklch(0.47 0.14 262);--accent-bar:oklch(0.52 0.16 268);
+  --accent-soft:oklch(0.9 0.04 268);--accent-tint:oklch(0.97 0.015 262);
+  --pos:oklch(0.58 0.15 155);--pos-tint:oklch(0.95 0.04 155);--pos-text:oklch(0.42 0.12 155);
+  --amb:#d39a1f;--amb-tint:#fbf1d6;--amb-text:#6b4e00;
+  --bad:oklch(0.6 0.19 25);--bad-tint:#fbe4e1;--bad-text:#a8352c;
+  --lime:#c5f135;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);font-family:Onest,system-ui,sans-serif;color:var(--fg);
+  font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.page{max-width:1240px;margin:0 auto;padding:28px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.num{font-variant-numeric:tabular-nums}
+
+/* шапка */
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.top h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.025em}
+.top .sub{margin-top:6px;font-size:14px;color:var(--muted);font-weight:500}
+.filters{display:flex;gap:4px;background:#ebebe6;border-radius:999px;padding:4px;width:fit-content}
+.pill{border:0;background:transparent;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--fg-2)}
+.pill.on{background:var(--fg);color:#fff}
+.pill.soft{background:#fff}
+
+/* карточки */
+.card{background:var(--surface);border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.title{font-size:19px;font-weight:700;letter-spacing:-.015em}
+.note{font-size:13px;color:var(--muted);font-weight:500}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.grid{display:grid;gap:20px}
+.g-7-5{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.g-8-4{grid-template-columns:minmax(0,8fr) minmax(0,4fr)}
+
+/* KPI — как сейчас */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.kpi{background:#fff;border-radius:20px;padding:16px 20px;display:flex;flex-direction:column;gap:6px}
+.kpi .l{font-size:13px;color:#6b6f78}
+.kpi .v{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1}
+.kpi .m{display:flex;gap:8px;align-items:center;font-size:12px;color:#6b6f78;flex-wrap:wrap}
+.kpi .b{font-size:12px;color:#8b8f97}
+.tp{border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600}
+.tp.red{background:var(--bad-tint);color:var(--bad-text)}
+.tp.amb{background:var(--amb-tint);color:var(--amb-text)}
+.tp.grn{background:var(--pos-tint);color:var(--pos-text)}
+.tp.na{background:#efefeb;color:#6b6f78}
+
+/* сигналы */
+.sig{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:16px;align-items:center;
+  padding:14px 16px;border-radius:16px;background:var(--subtle);cursor:pointer;transition:background .15s}
+.sig:hover{background:#efefea}
+.sig .cnt{height:56px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#fff;font-size:24px;font-weight:700;line-height:1}
+.sig .cnt small{font-size:10px;font-weight:600;color:var(--faint);margin-top:3px}
+.sig .t{font-size:15px;font-weight:600;line-height:1.3}
+.sig .s{font-size:13px;color:var(--muted);margin-top:3px;font-weight:500}
+.sig .max{font-size:13px;font-weight:700;color:var(--bad-text);text-align:right;white-space:nowrap}
+.sig .max small{display:block;font-size:11px;font-weight:500;color:var(--faint)}
+.sig.hot .cnt{color:var(--bad-text)}
+.list{display:flex;flex-direction:column;gap:8px}
+
+/* воронка */
+.pipe{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:14px;align-items:center;position:relative;padding:10px 0}
+.step .dot{width:28px;height:28px;border-radius:50%;background:var(--accent-tint);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;position:relative;z-index:1}
+.step:not(:last-child)::before{content:"";position:absolute;left:13px;top:38px;bottom:-10px;width:2px;background:var(--line-strong)}
+.step .nm{font-size:14px;font-weight:600}
+.step .cd{font-size:12px;color:var(--faint);font-weight:500}
+.step .bar{height:6px;border-radius:99px;background:var(--track);margin-top:7px;overflow:hidden}
+.step .bar i{display:block;height:100%;border-radius:99px;background:var(--accent-bar)}
+.step .n{font-size:22px;font-weight:700;text-align:right}
+.step.zero .n{color:#b5b8be}
+.step.zero .dot{background:#f0f0ec;color:#9a9da4}
+
+/* этапы против нормы — как сейчас */
+.st-row{display:grid;grid-template-columns:minmax(180px,2fr) 80px minmax(160px,4fr) 56px 96px;gap:16px;align-items:center;
+  border-top:1px solid #f1f1ee;padding:10px 0;font-size:13px}
+.st-row .n1{font-weight:600}.st-row .c{font-size:12px;color:#8b8f97}
+.st-row .nr{color:#6b6f78}
+.nb{position:relative;height:12px;border-radius:99px;background:#f0f0ec}
+.nb i{display:block;height:100%;border-radius:99px}
+.nb b{position:absolute;top:-4px;width:2px;height:20px;border-radius:2px;background:var(--ink)}
+.st-row .f{text-align:right;font-size:16px;font-weight:600}
+.bg-grn{background:var(--pos)}.bg-amb{background:var(--amb)}.bg-red{background:var(--bad)}.bg-na{background:var(--accent-soft)}
+
+/* срок РУ */
+.ru{background:var(--ink);color:#fff;border-radius:24px;padding:26px;display:flex;flex-direction:column;gap:20px}
+.ru .title{color:#fff}.ru .note{color:rgba(255,255,255,.7)}
+.ru-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ru-col{background:rgba(255,255,255,.06);border-radius:18px;padding:18px 18px 8px;display:flex;flex-direction:column;gap:6px}
+.ru-h{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+.ru-h .nm{font-size:16px;font-weight:700;display:flex;gap:8px;align-items:center}
+.ru-h .nm i{width:9px;height:9px;border-radius:50%}
+.ru-h .ds{font-size:12.5px;color:rgba(255,255,255,.7);margin-top:4px;font-weight:500}
+.ru-h .big{font-size:44px;font-weight:700;line-height:.9;letter-spacing:-.03em}
+.ru-rows{max-height:340px;overflow:auto}
+.ru-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 4px;
+  border-bottom:1px solid rgba(255,255,255,.08)}
+.ru-r:last-child{border-bottom:0}
+.ru-r .tm{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ru-r .sb{font-size:12px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.ru-r .d{text-align:right;font-size:14px;font-weight:700;white-space:nowrap}
+.ru-r .d small{display:block;font-size:11.5px;color:rgba(255,255,255,.6);font-weight:500;margin-top:2px}
+.red-ink{color:oklch(0.78 0.14 25)}.amb-ink{color:#f2c14e}
+
+/* месяцы */
+.chart{display:flex;align-items:flex-end;gap:8px;height:220px;padding-top:24px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:8px;min-width:0}
+.col .bar{width:100%;max-width:44px;border-radius:10px 10px 4px 4px;background:var(--accent-bar);position:relative}
+.col .bar.zero{background:var(--track);height:4px!important;border-radius:4px}
+.col .bar.over{background:var(--bad)}
+.col .bar.now{background:var(--ink)}
+.col .v{font-size:14px;font-weight:700}
+.col .v.zero{color:transparent}
+.col .lbl{font-size:12px;font-weight:600;color:var(--muted);text-align:center;line-height:1.2;min-height:30px}
+.col .lbl.over{color:var(--bad-text)}
+.sep{width:1px;align-self:stretch;background:var(--line-strong);margin:0 4px}
+.tots{display:flex;gap:10px;flex-wrap:wrap}
+.tot{background:var(--subtle);border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.tot b{font-size:20px;font-weight:700}
+.tot span{font-size:12px;color:var(--muted);font-weight:500}
+.legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);font-weight:500}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* длительности */
+.dur{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.dur:first-of-type{border-top:0}
+.dur .big{font-size:34px;font-weight:700;letter-spacing:-.03em;color:var(--ink);line-height:1}
+.dur .big small{font-size:13px;font-weight:600;color:var(--faint);letter-spacing:0;margin-left:2px}
+.dur .lb{font-size:14px;font-weight:600}
+.dur .mt{font-size:12.5px;color:var(--muted);margin-top:3px;font-weight:500}
+
+/* остановлено */
+.stop{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:18px;padding:16px 24px}
+.stop .t{font-size:15px;font-weight:600}.stop .t b{font-size:18px;margin-left:4px}
+.stop .t span{font-size:13px;color:var(--muted);font-weight:500;margin-left:10px}
+.stop a{font-size:14px;font-weight:600;color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="page" id="app"></div>
+<script>
+const D = {"today": "2026-12-04", "split": false, "ru_days": {"M": 560, "FS": 330, "MD": 330}, "ru_warn": 60, "filters": {"years": [{"value": "2026", "count": 26}, {"value": "2025", "count": 23}, {"value": "2024", "count": 8}], "products": [{"tm": "APITROKSAR", "count": 2}, {"tm": "BERRYLACT EXTRA", "count": 1}, {"tm": "BERRYLACT KIDS", "count": 1}, {"tm": "CYCLONORM ALFA", "count": 1}, {"tm": "DEXAPAIN", "count": 1}, {"tm": "DICARD FDP", "count": 1}, {"tm": "DICHOLEK", "count": 1}, {"tm": "DONEZIL", "count": 1}, {"tm": "EDINAZID", "count": 1}, {"tm": "ERGONEX", "count": 1}, {"tm": "ERTOFINAN", "count": 3}, {"tm": "ESCILEKT", "count": 2}, {"tm": "FERROSPEY", "count": 1}, {"tm": "FERTILIFE", "count": 1}, {"tm": "FERTIVITA", "count": 1}, {"tm": "FERZAPIN", "count": 2}, {"tm": "FINOTERB", "count": 2}, {"tm": "FOBOS", "count": 2}, {"tm": "FOLENS META", "count": 1}, {"tm": "GESTERIOL", "count": 1}, {"tm": "GINELIFE-L", "count": 1}, {"tm": "HONDROSPEY", "count": 1}, {"tm": "IMMUJEN", "count": 1}, {"tm": "ITOGAST", "count": 1}, {"tm": "KEDD", "count": 1}, {"tm": "KORTIPAN", "count": 1}, {"tm": "LACTERIA", "count": 1}, {"tm": "LACTOSPEY DRINK", "count": 1}, {"tm": "LACTOSPEY DROPS", "count": 1}, {"tm": "LACTOSPEY ENTERIC ECOL", "count": 1}, {"tm": "LACTOSPEY KIDS", "count": 1}, {"tm": "LEVOSPEY", "count": 1}, {"tm": "LILAIZ ROSE DOUCHE", "count": 1}, {"tm": "LINDAFER", "count": 1}, {"tm": "LOXICAM", "count": 1}, {"tm": "MAGNISPEY", "count": 1}, {"tm": "MAGNISPEY BABY", "count": 1}, {"tm": "MEMIBEL-L", "count": 1}, {"tm": "METROVENS GINO", "count": 1}, {"tm": "MYOMEX", "count": 1}, {"tm": "NEUROCRIN", "count": 2}, {"tm": "NUTRISPEY", "count": 1}, {"tm": "OSTEOSTRONG", "count": 1}, {"tm": "PANTOSPEY", "count": 1}, {"tm": "PERMANEO DUAL", "count": 1}, {"tm": "PYLOSPEY", "count": 1}, {"tm": "REGIMED", "count": 1}, {"tm": "RELASON KIDS", "count": 1}, {"tm": "ROXIVEN", "count": 2}, {"tm": "SELTOZIDIM", "count": 2}, {"tm": "SETIMED", "count": 1}, {"tm": "VEGACEF", "count": 1}, {"tm": "VEGADERM", "count": 1}, {"tm": "VEGANEPHRON", "count": 1}, {"tm": "VIPLACTIN OPTI", "count": 1}, {"tm": "VOLKRON", "count": 2}, {"tm": "ZHASMED", "count": 1}, {"tm": "ZOLEOST", "count": 1}]}, "categories": {"": 62, "M": 39, "FS": 21, "MD": 2}, "in_work": 62, "kpis": [{"key": "k1", "label": "Подано в срок", "value": 0, "unit": "%", "base": "0 из 38 поданных", "tone": "red", "goal": 85, "red": 70, "up": true, "how": "Подано не позже «дата задачи + 90 дн.» / все поданные"}, {"key": "k2", "label": "Цикл «задача → подача»", "value": 347, "unit": "дн.", "base": "среднее по 38", "tone": "red", "goal": 90, "red": 135, "up": false, "how": "Дата подачи − дата задачи, среднее по поданным"}, {"key": "k3", "label": "Опоздание к сроку подачи", "value": 221, "unit": "дн.", "base": "среднее по 57", "tone": "red", "goal": 0, "red": 30, "up": false, "how": "Дата подачи − (дата задачи + 90 дн.), среднее. Не подано — до сегодня"}, {"key": "k4", "label": "Срок РУ скоро", "value": 5, "unit": "", "base": "из 57 без РУ", "tone": "red", "goal": 0, "red": 2, "up": false, "how": "РУ нет, до плана РУ 60 дн. и меньше"}, {"key": "k7", "label": "Срок РУ прошёл", "value": 24, "unit": "", "base": "из 57 без РУ", "tone": "red", "goal": 0, "red": 2, "up": false, "how": "РУ нет, плановая дата РУ уже прошла"}, {"key": "k5", "label": "РУ в плановый срок", "value": null, "unit": "%", "base": "РУ ещё не получено", "tone": "na", "goal": 70, "red": 50, "up": true, "how": "РУ получено не позже плана / все полученные РУ"}], "signals": [{"key": "s3", "title": "Досье есть больше 180 дн., не подано", "limit": 180, "count": 9, "max": 568, "items": [{"id": 39, "tm": "ZHASMED", "sub": "TABLETS · 500 MG · RENATA", "manager": "Чоми", "days": 568}, {"id": 40, "tm": "ERGONEX", "sub": "TABLETS · 0.5 MG · RENATA", "manager": "Исфандиер", "days": 323}, {"id": 41, "tm": "ITOGAST", "sub": "TABLETS · 50 MG · VELPHARM", "manager": "Исфандиер", "days": 308}, {"id": 44, "tm": "FINOTERB", "sub": "CREAM · крем 1% · STELLA PHARMA", "manager": "Исфандиер", "days": 282}, {"id": 42, "tm": "VEGADERM", "sub": "CREAM · крем · STELLA PHARMA", "manager": "Исфандиер", "days": 282}, {"id": 43, "tm": "FOBOS", "sub": "CAPSULES · 150 MG · STELLA PHARMA", "manager": "Исфандиер", "days": 262}, {"id": 47, "tm": "IMMUJEN", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "days": 185}, {"id": 46, "tm": "MYOMEX", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "days": 185}, {"id": 45, "tm": "PERMANEO DUAL", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "days": 185}]}, {"key": "s6", "title": "1-я экспертиза оплачена больше 120 дн. назад, 2-го инвойса нет", "limit": 120, "count": 9, "max": 234, "items": [{"id": 9, "tm": "BERRYLACT EXTRA", "sub": "SACHET · 2000 + 200 + 70 MG · KENDY", "manager": "Чоми", "days": 234}, {"id": 14, "tm": "FERTILIFE", "sub": "SACHET · 6150 + 900 + 100 MG · OLIMP LABORATORIES", "manager": "Чоми", "days": 234}, {"id": 13, "tm": "FERTIVITA", "sub": "SACHET · 6150 + 10 + 600 MG · OLIMP LABORATORIES", "manager": "Чоми", "days": 234}, {"id": 11, "tm": "LACTOSPEY DRINK", "sub": "ORAL SOL · 10 ML · OFI S.P.A.", "manager": "Чоми", "days": 234}, {"id": 10, "tm": "LACTOSPEY DROPS", "sub": "ORAL DRP · 100 MLN CFU · OFI S.P.A.", "manager": "Чоми", "days": 234}, {"id": 15, "tm": "MAGNISPEY", "sub": "CAPSULES · 100 + 2.1 MG · OLIMP LABORATORIES", "manager": "Чоми", "days": 234}, {"id": 12, "tm": "OSTEOSTRONG", "sub": "TABLETS · 500 + 5 + 1 MG · OLIMP LABORATORIES", "manager": "Чоми", "days": 234}, {"id": 16, "tm": "PYLOSPEY", "sub": "CAPSULES · 200 + 75 MG · PHARMALINEA", "manager": "Чоми", "days": 234}, {"id": 25, "tm": "PANTOSPEY", "sub": "I-LYOPH · 40 MG · BALKAN/DISTRIMED", "manager": "Исфандиер", "days": 123}]}, {"key": "s4", "title": "С подачи прошло больше 60 дн., 1-го инвойса нет", "limit": 60, "count": 4, "max": 281, "items": [{"id": 8, "tm": "LACTERIA", "sub": "SUPP · 40 MG · CPC 1HN", "manager": "Чоми", "days": 281}, {"id": 17, "tm": "LACTOSPEY ENTERIC ECOL", "sub": "CAPSULES · 250 + 125 + 25 MG · KENDY", "manager": "Исфандиер", "days": 205}, {"id": 28, "tm": "MAGNISPEY BABY", "sub": "SYR · 29.8 MG / 5 ML · FORTEX", "manager": "Исфандиер", "days": 147}, {"id": 27, "tm": "VEGANEPHRON", "sub": "SYR · 100 ML · FORTEX", "manager": "Исфандиер", "days": 147}]}, {"key": "s2", "title": "Досье запросили больше 3 мес. назад, досье нет", "limit": 90, "count": 1, "max": 175, "items": [{"id": 57, "tm": "CYCLONORM ALFA", "sub": "CAPSULES · 550 + 0.24 MG · LOLI PHARMA", "manager": "Исфандиер", "days": 175}]}], "stages": [{"key": "e1", "name": "Комплектация досье", "codes": "d → dcz", "norm": 83, "red": 125, "fact": 74, "count": 45, "tone": "grn"}, {"key": "t1", "name": "Итого до подачи", "codes": "d → dha", "norm": 90, "red": 135, "fact": 347, "count": 38, "tone": "red"}, {"key": "inv1", "name": "Подача → 1-й инвойс", "codes": "dha → инвойс 1", "norm": null, "red": null, "fact": 15, "count": 31, "tone": "na"}, {"key": "pay", "name": "Оплата экспертиз", "codes": "инвойс → оплата, 1-я + 2-я", "norm": null, "red": null, "fact": 26, "count": 31, "tone": "na"}, {"key": "e4", "name": "Первичная экспертиза", "codes": "dha → dhp1", "norm": 37, "red": 56, "fact": 33, "count": 31, "tone": "grn"}, {"key": "e5", "name": "Специализированная экспертиза", "codes": "dhp1 → dhp2", "norm": 67, "red": 101, "fact": 76, "count": 20, "tone": "amb"}, {"key": "e6", "name": "Регистрация", "codes": "dhp2 → r", "norm": 366, "red": 549, "fact": null, "count": 0, "tone": "na"}, {"key": "reg", "name": "У регистратора сейчас", "codes": "сегодня − подача, РУ ещё нет", "norm": null, "red": null, "fact": 205, "count": 38, "tone": "na"}], "durations": [{"key": "task_req", "label": "от задачи до запроса досье", "median": 3, "mean": 6, "count": 53}, {"key": "req_analysis", "label": "от запроса до анализа досье", "median": 48, "mean": 69, "count": 45}, {"key": "analysis_submit", "label": "от анализа досье до подачи", "median": 193, "mean": 275, "count": 34}, {"key": "invoice_paid", "label": "от инвойса до оплаты", "median": 14, "mean": 16, "count": 51}], "ru_due": [{"id": 9, "tm": "BERRYLACT EXTRA", "sub": "SACHET · 2000 + 200 + 70 MG · KENDY", "manager": "Чоми", "plan": "2025-04-17", "days": -596, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 14, "tm": "FERTILIFE", "sub": "SACHET · 6150 + 900 + 100 MG · OLIMP LABORATORIES", "manager": "Чоми", "plan": "2025-04-17", "days": -596, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 13, "tm": "FERTIVITA", "sub": "SACHET · 6150 + 10 + 600 MG · OLIMP LABORATORIES", "manager": "Чоми", "plan": "2025-04-17", "days": -596, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 15, "tm": "MAGNISPEY", "sub": "CAPSULES · 100 + 2.1 MG · OLIMP LABORATORIES", "manager": "Чоми", "plan": "2025-04-17", "days": -596, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 12, "tm": "OSTEOSTRONG", "sub": "TABLETS · 500 + 5 + 1 MG · OLIMP LABORATORIES", "manager": "Чоми", "plan": "2025-04-17", "days": -596, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 11, "tm": "LACTOSPEY DRINK", "sub": "ORAL SOL · 10 ML · OFI S.P.A.", "manager": "Чоми", "plan": "2025-11-21", "days": -378, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 10, "tm": "LACTOSPEY DROPS", "sub": "ORAL DRP · 100 MLN CFU · OFI S.P.A.", "manager": "Чоми", "plan": "2025-11-21", "days": -378, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 16, "tm": "PYLOSPEY", "sub": "CAPSULES · 200 + 75 MG · PHARMALINEA", "manager": "Чоми", "plan": "2025-11-21", "days": -378, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 8, "tm": "LACTERIA", "sub": "SUPP · 40 MG · CPC 1HN", "manager": "Чоми", "plan": "2026-03-27", "days": -252, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 17, "tm": "LACTOSPEY ENTERIC ECOL", "sub": "CAPSULES · 250 + 125 + 25 MG · KENDY", "manager": "Исфандиер", "plan": "2026-08-15", "days": -111, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 1, "tm": "DEXAPAIN", "sub": "SOLUTION · 25 MG / ML · BALKAN/DISTRIMED", "manager": "Чоми", "plan": "2026-09-07", "days": -88, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 20, "tm": "KORTIPAN", "sub": "AMPOULES · 5 + 2 MG/ML · BALKAN/DISTRIMED", "manager": "Чоми", "plan": "2026-09-07", "days": -88, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 19, "tm": "REGIMED", "sub": "INJ · 50 + 50 + 0.5 MG/ML · BALKAN/DISTRIMED", "manager": "Чоми", "plan": "2026-09-07", "days": -88, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 18, "tm": "APITROKSAR", "sub": "TC-TAB FC · 5 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 34, "tm": "APITROKSAR", "sub": "TC-TAB FC · 2.5 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 2, "tm": "DONEZIL", "sub": "TABLETS · 5 MG · NOVELL PHARM", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 5, "tm": "EDINAZID", "sub": "TABLETS · 100 MG · NOVELL PHARM", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 21, "tm": "ESCILEKT", "sub": "TABLETS · 20 MG · NOVELL PHARM", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 22, "tm": "ESCILEKT", "sub": "TABLETS · 10 MG · NOVELL PHARM", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 4, "tm": "FINOTERB", "sub": "TABLETS · 250 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 3, "tm": "GESTERIOL", "sub": "TABLETS · 10 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 6, "tm": "ROXIVEN", "sub": "TABLETS · 20 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 7, "tm": "ROXIVEN", "sub": "TABLETS · 10 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 39, "tm": "ZHASMED", "sub": "TABLETS · 500 MG · RENATA", "manager": "Чоми", "plan": "2026-09-25", "days": -70, "tone": "red", "got": false, "late": null, "source": "norm"}, {"id": 47, "tm": "IMMUJEN", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "plan": "2027-01-21", "days": 48, "tone": "amb", "got": false, "late": null, "source": "norm"}, {"id": 28, "tm": "MAGNISPEY BABY", "sub": "SYR · 29.8 MG / 5 ML · FORTEX", "manager": "Исфандиер", "plan": "2027-01-21", "days": 48, "tone": "amb", "got": false, "late": null, "source": "norm"}, {"id": 46, "tm": "MYOMEX", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "plan": "2027-01-21", "days": 48, "tone": "amb", "got": false, "late": null, "source": "norm"}, {"id": 27, "tm": "VEGANEPHRON", "sub": "SYR · 100 ML · FORTEX", "manager": "Исфандиер", "plan": "2027-01-21", "days": 48, "tone": "amb", "got": false, "late": null, "source": "norm"}, {"id": 45, "tm": "PERMANEO DUAL", "sub": "CAPSULES · капсулы · FORTEX", "manager": "Исфандиер", "plan": "2027-01-26", "days": 53, "tone": "amb", "got": false, "late": null, "source": "norm"}], "funnel": [{"key": "prep", "name": "Комплектация", "codes": "d…dcz", "count": 24}, {"key": "submit", "name": "Подача", "codes": "dh, dha", "count": 7}, {"key": "exp1", "name": "1-я экспертиза оплачена", "codes": "dhp1", "count": 11}, {"key": "exp2", "name": "2-я экспертиза оплачена", "codes": "dhp2", "count": 20}, {"key": "ru", "name": "Зарегистрировано", "codes": "r", "count": 0}], "months": {"items": [{"month": "2026-12", "count": 0, "this_year": true}, {"month": "2027-01", "count": 5, "this_year": false}, {"month": "2027-02", "count": 0, "this_year": false}, {"month": "2027-03", "count": 0, "this_year": false}, {"month": "2027-04", "count": 5, "this_year": false}, {"month": "2027-05", "count": 0, "this_year": false}, {"month": "2027-06", "count": 5, "this_year": false}, {"month": "2027-07", "count": 10, "this_year": false}, {"month": "2027-08", "count": 0, "this_year": false}, {"month": "2027-09", "count": 5, "this_year": false}, {"month": "2027-10", "count": 0, "this_year": false}, {"month": "2027-11", "count": 0, "this_year": false}, {"month": "2027-12", "count": 0, "this_year": false}], "overdue": 24, "no_plan": 5, "later": 3, "totals": [{"label": "К концу 2026", "count": 0}, {"label": "К середине 2027", "count": 15}, {"label": "К концу периода", "month": "2027-12", "count": 30}]}, "stopped": 7};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pl = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10;
+  return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+const days = (n) => `${n} ${pl(n, "день", "дня", "дней")}`;
+const fmt = (iso) => iso ? iso.split("-").reverse().join(".") : "—";
+const MON = ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
+const TL = {grn:"Зелёный",amb:"Жёлтый",red:"Красный",na:"нет данных"};
+const kv = (k) => k.value == null ? "—" : k.unit === "%" ? `${k.value}%` : k.unit ? `${k.value} ${k.unit}` : k.value;
+const kg = (k) => `${k.up ? "≥" : "≤"} ${k.goal}${k.unit === "%" ? "%" : k.unit ? " " + k.unit : ""}`;
+
+function header() {
+  return `<div class="top">
+    <div><h1>Как идёт регистрация</h1><div class="sub">Данные трекера на 01.12.2026 · Азербайджан</div></div>
+    <div class="filters"><button class="pill on">Все</button><button class="pill">Лекарства</button>
+      <button class="pill">БАДы</button><button class="pill">Медизделия</button></div>
+  </div>
+  <div class="filters"><button class="pill soft">Год задачи ▾</button><button class="pill soft">Продукты: все ▾</button></div>`;
+}
+function kpis() {
+  return `<div class="kpis">${D.kpis.map((k) => `<div class="kpi"><span class="l">${esc(k.label)}</span>
+    <span class="v num">${kv(k)}</span><span class="m"><span class="tp ${k.tone}">${TL[k.tone]}</span>
+    <span>цель ${kg(k)}</span></span><span class="b">${esc(k.base)}</span></div>`).join("")}</div>`;
+}
+function signals() {
+  return `<section class="card"><div class="head"><div><div class="title">Сигналы</div>
+    <div class="note" style="margin-top:4px">Шаг сделан, а следующего нет дольше порога</div></div>
+    <span class="eyebrow">пороги S1–S7 в «Нормативах»</span></div>
+    <div class="list">${D.signals.map((s, i) => `<div class="sig ${i < 2 ? "hot" : ""}">
+      <div class="cnt num">${s.count}<small>${pl(s.count, "проект", "проекта", "проектов")}</small></div>
+      <div><div class="t">${esc(s.title)}</div><div class="s">порог ${s.limit} дн. · нажмите, чтобы увидеть список</div></div>
+      <div class="max num">${days(s.max)}<small>дольше всех</small></div></div>`).join("")}</div></section>`;
+}
+function funnel() {
+  const max = Math.max(1, ...D.funnel.map((f) => f.count));
+  const total = D.funnel.reduce((a, f) => a + f.count, 0);
+  return `<section class="card"><div class="head"><div><div class="title">Где сейчас проекты</div>
+    <div class="note" style="margin-top:4px">По датам из трекера, не по колонке «статус»</div></div>
+    <span class="eyebrow num">${total} в работе</span></div>
+    <div class="pipe">${D.funnel.map((f, i) => `<div class="step ${f.count ? "" : "zero"}">
+      <span class="dot">${i + 1}</span>
+      <div><div class="nm">${esc(f.name)} <span class="cd">${esc(f.codes)}</span></div>
+        <div class="bar"><i style="width:${(f.count / max) * 100}%"></i></div></div>
+      <span class="n num">${f.count}</span></div>`).join("")}</div></section>`;
+}
+function stages() {
+  const max = Math.max(1, ...D.stages.flatMap((s) => [s.fact ?? 0, s.red ?? 0]));
+  return `<section class="card" style="gap:14px"><div><div class="title" style="font-weight:600">Этапы против нормы</div>
+    <div class="note" style="margin-top:4px;color:#8b8f97;font-weight:400">Среднее по завершённым этапам, дней · жёлтый — выше нормы · красный — выше нормы в 1,5 раза</div></div>
+    <div>${D.stages.map((s) => `<div class="st-row"><span><div class="n1">${esc(s.name)}</div><div class="c">${esc(s.codes)}</div></span>
+      <span class="nr">норма ${s.norm ?? "—"}</span>
+      <span class="nb"><i class="${s.norm == null ? "bg-na" : "bg-" + s.tone}" style="width:${((s.fact ?? 0) / max) * 100}%"></i>
+        ${s.norm != null ? `<b style="left:${(s.norm / max) * 100}%"></b>` : ""}</span>
+      <span class="f num">${s.fact ?? "—"}</span>
+      <span><span class="tp ${s.tone}">${s.norm == null && s.fact != null ? "без нормы" : TL[s.tone]}</span></span></div>`).join("")}</div></section>`;
+}
+function ruCol(rows, name, desc, color, cls) {
+  return `<div class="ru-col"><div class="ru-h"><div><div class="nm"><i style="background:${color}"></i>${name}</div>
+    <div class="ds">${desc}</div></div><div class="big num ${cls}">${rows.length}</div></div>
+    <div class="ru-rows">${rows.map((r) => `<div class="ru-r"><div style="min-width:0"><div class="tm">${esc(r.tm)}</div>
+      <div class="sb">${esc([r.manager, r.sub].filter(Boolean).join(" · "))}</div></div>
+      <div class="d num ${cls}">${r.tone === "red" ? "−" : ""}${days(Math.abs(r.days))}<small>план ${fmt(r.plan)}</small></div></div>`).join("")}</div></div>`;
+}
+function ru() {
+  const red = D.ru_due.filter((r) => r.tone === "red"), soon = D.ru_due.filter((r) => r.tone !== "red");
+  return `<section class="ru"><div class="head"><div class="title">Срок РУ</div>
+    <div class="note">план = «План получение РУ» из трекера, если пусто — дата задачи + 560 / 330 дн.</div></div>
+    <div class="ru-cols">${ruCol(red, "План прошёл", "РУ нет, плановая дата уже позади", "oklch(0.78 0.14 25)", "red-ink")}
+    ${ruCol(soon, "Скоро срок", `до плана ${D.ru_warn} дн. и меньше`, "#f2c14e", "amb-ink")}</div></section>`;
+}
+function months() {
+  const m = D.months, items = m.items;
+  const max = Math.max(1, m.overdue, ...items.map((x) => x.count));
+  const h = (n) => `${Math.max(6, (n / max) * 160)}px`;
+  const cols = items.map((x, i) => {
+    const [y, mm] = x.month.split("-").map(Number);
+    const lbl = `${MON[mm - 1]}${mm === 1 || i === 0 ? `<br>${y}` : ""}`;
+    return `<div class="col"><span class="v num ${x.count ? "" : "zero"}">${x.count}</span>
+      <div class="bar ${x.count ? "" : "zero"} ${i === 0 ? "now" : ""}" style="height:${h(x.count)}"></div>
+      <span class="lbl">${lbl}</span></div>`;
+  }).join("");
+  return `<section class="card"><div class="head"><div><div class="title">Когда получим РУ</div>
+    <div class="note" style="margin-top:4px">По плановой дате РУ · без плана: ${m.no_plan} · позже: ${m.later}</div></div>
+    <div class="legend"><span><i style="background:var(--bad)"></i>просрочено</span><span><i style="background:var(--accent-bar)"></i>ожидаем</span></div></div>
+    <div class="chart"><div class="col" style="flex:1.3"><span class="v num" style="color:var(--bad-text)">${m.overdue}</span>
+      <div class="bar over" style="height:${h(m.overdue)}"></div><span class="lbl over">уже<br>просрочено</span></div>
+      <div class="sep"></div>${cols}</div>
+    <div class="tots">${m.totals.map((t) => `<div class="tot"><b class="num">${t.count} РУ</b><span>${esc(t.label)}</span></div>`).join("")}</div></section>`;
+}
+function durations() {
+  return `<section class="card" style="gap:6px"><div><div class="title">Сколько длится каждый этап</div>
+    <div class="note" style="margin:4px 0 8px">Медиана, дней</div></div>
+    ${D.durations.map((t) => `<div class="dur"><span class="big num">${t.median ?? "—"}</span>
+      <div><div class="lb">${esc(t.label)}</div><div class="mt">среднее ${t.mean ?? "—"} · позиций ${t.count}</div></div></div>`).join("")}</section>`;
+}
+function stopped() {
+  return `<div class="stop"><span class="t">Остановлено<b class="num">${D.stopped}</b><span>в KPI и блоках выше не учитываются</span></span>
+    <a href="#">Открыть список →</a></div>`;
+}
+document.getElementById("app").innerHTML = [
+  header(), kpis(),
+  `<div class="grid g-7-5">${signals()}${funnel()}</div>`,
+  stages(), ru(),
+  `<div class="grid g-8-4">${months()}${durations()}</div>`,
+  stopped(),
+].join("");
+</script>
+</body>
+</html>

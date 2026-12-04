@@ -7,7 +7,7 @@ from backend import config
 from backend.database import state
 from backend.models import Base, Market
 from backend.services.auth import ensure_first_user
-from backend.services.rgs.store import backfill_checks, backfill_moves
+from backend.services.rgs.store import backfill_checks
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +25,10 @@ _MIGRATIONS: list[tuple[str, str, str]] = [
     ("rgs_items", "erp_id", "VARCHAR(60)"),
     ("rgs_items", "plan_ru", "DATE"),
 ]
+_DROPPED_COLUMNS: list[tuple[str, str]] = [
+    ("rgs_items", "plan_submit"),
+]
+_DROPPED_TABLES = ("rgs_plan_moves",)
 
 
 async def _apply_migrations(conn: AsyncConnection) -> None:
@@ -36,6 +40,21 @@ async def _apply_migrations(conn: AsyncConnection) -> None:
             text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
         )
         log.info("Миграция: %s.%s добавлена", table, column)
+    for table, column in _DROPPED_COLUMNS:
+        existing = await conn.execute(text(f"PRAGMA table_info({table})"))
+        if column not in {row[1] for row in existing.fetchall()}:
+            continue
+        await conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {column}"))
+        log.info("Миграция: %s.%s удалена", table, column)
+    for table in _DROPPED_TABLES:
+        found = await conn.execute(text(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name=:name"
+        ), {"name": table})
+        if found.first() is None:
+            continue
+        await conn.execute(text(f"DROP TABLE {table}"))
+        log.info("Миграция: таблица %s удалена", table)
 
 
 async def _seed_markets(db: AsyncSession) -> None:
@@ -58,6 +77,5 @@ async def init_db() -> None:
     async with state.session() as db:
         await ensure_first_user(db)
         await _seed_markets(db)
-        await backfill_moves(db)
         await backfill_checks(db)
     log.info("База данных готова")
