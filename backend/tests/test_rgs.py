@@ -1,5 +1,5 @@
 from collections import Counter
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from backend.services.rgs.status import known_status
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / (
     "rgs_tracker_example.xlsx"
 )
+PLAN_RU_DAYS = 560
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 TODAY = date(2026, 11, 26)
 
@@ -84,7 +85,8 @@ def tracker(
         values = [
             tm, dose, "INJ", cat, mfg, owner, code, "Комментарий JS",
             "Комментарий ИЗ", None, d(af), None, None, d(ai), d(aj),
-            None, None, None, d(at), None, d(av),
+            d(af) + timedelta(days=PLAN_RU_DAYS), None, None, d(at), None,
+            d(av),
         ]
         if split:
             values += [None] * len(SPLIT)
@@ -186,26 +188,29 @@ def test_design_cases(tmp_path):
     assert neuro.spans["e6"].running and neuro.spans["e6"].fact == 49
 
 
-def test_supplement_plan():
-    item = an.Item(id=1, tm="X", category="FS", task_date=date(2026, 1, 1))
+def test_plan_ru_soon():
+    item = an.Item(
+        id=1, tm="X", category="FS", task_date=date(2026, 1, 1),
+        plan_ru=date(2026, 11, 27),
+    )
     ru = an.ru_plan(item, settings())
     assert (ru.plan, ru.days, ru.tone) == (date(2026, 11, 27), 1, "amb")
 
 
-def test_tracker_plan_ru_wins():
+def test_plan_ru_only_from_tracker():
     item = an.Item(
         id=1, tm="X", category="M", task_date=date(2025, 3, 14),
         plan_ru=date(2027, 3, 5),
     )
     ru = an.ru_plan(item, settings())
-    assert (ru.plan, ru.days, ru.tone, ru.source) == (
-        date(2027, 3, 5), 99, "grn", "tracker",
-    )
+    assert (ru.plan, ru.days, ru.tone) == (date(2027, 3, 5), 99, "grn")
     item.plan_ru = None
     ru = an.ru_plan(item, settings())
-    assert (ru.plan, ru.tone, ru.source) == (
-        date(2026, 9, 25), "red", "norm",
-    )
+    assert (ru.plan, ru.days, ru.tone) == (None, None, "na")
+    data = an.overview([item], settings(), an.Scope())
+    k7 = next(k for k in data["kpis"] if k["key"] == "k7")
+    assert k7["value"] is None and data["ru_due"] == []
+    assert data["months"]["no_plan"] == 1
 
 
 def test_plan_ru_column_priority():

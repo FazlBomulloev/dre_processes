@@ -328,7 +328,6 @@ function Stages({ d }: { d: RgsOverview }) {
 }
 
 function RuDue({ d, code }: { d: RgsOverview; code: string }) {
-  const range = [...new Set(Object.values(d.ru_days))].join(" / ");
   const passed = d.ru_due.filter((r) => r.tone === "red");
   const soon = d.ru_due.filter((r) => r.tone !== "red");
   return (
@@ -338,7 +337,7 @@ function RuDue({ d, code }: { d: RgsOverview; code: string }) {
           Срок РУ
         </span>
         <span className="text-[13px] font-medium text-white/70">
-          план = «План получение РУ» из трекера, если пусто — дата задачи + {range} дн.
+          план = «План получение РУ» из трекера
         </span>
       </div>
       <div className="grid grid-cols-2 gap-4 max-lg:grid-cols-1">
@@ -521,7 +520,6 @@ function Months({
   const items = d.months.items;
   const overdue = d.months.overdue;
   const max = Math.max(1, overdue, ...items.map((m) => m.count));
-  const range = [...new Set(Object.values(d.ru_days))].join(" / ");
   return (
     <Card
       title="Когда получим РУ"
@@ -594,7 +592,7 @@ function Months({
         ))}
       </div>
       <span className="text-xs font-medium text-muted-2">
-        План РУ = «План получение РУ» из трекера, если пусто — дата задачи + {range} дн.
+        План РУ = «План получение РУ» из трекера
       </span>
     </Card>
   );

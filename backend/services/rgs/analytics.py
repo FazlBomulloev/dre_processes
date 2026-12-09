@@ -180,12 +180,11 @@ class RuPlan:
     tone: str
     got: bool
     late: int | None
-    source: str | None = None
 
     def out(self) -> dict:
         return {
             "plan": _iso(self.plan), "days": self.days, "tone": self.tone,
-            "got": self.got, "late": self.late, "source": self.source,
+            "got": self.got, "late": self.late,
         }
 
 
@@ -264,19 +263,14 @@ def _later(item: Item, attr: str) -> bool:
 
 
 def ru_plan(item: Item, s: Settings) -> RuPlan:
-    total = s.norms.ru(item.category)
     got = item.ru_date is not None
-    if item.plan_ru is not None:
-        plan, source = item.plan_ru, "tracker"
-    elif total is not None and item.task_date is not None:
-        plan = item.task_date + timedelta(days=total)
-        source = "norm"
-    else:
+    plan = item.plan_ru
+    if plan is None:
         return RuPlan(None, None, NA, got, None)
     if got:
         late = (item.ru_date - plan).days
         tone = GRN if late <= 0 else RED
-        return RuPlan(plan, None, tone, True, late, source)
+        return RuPlan(plan, None, tone, True, late)
     left = (plan - s.today).days
     if left > s.norms.get("ru_warn"):
         color = GRN
@@ -284,7 +278,7 @@ def ru_plan(item: Item, s: Settings) -> RuPlan:
         color = AMB
     else:
         color = RED
-    return RuPlan(plan, left, color, False, None, source)
+    return RuPlan(plan, left, color, False, None)
 
 
 def _value(item: Item, attr: str, s: Settings) -> date | None:
@@ -807,7 +801,6 @@ def overview(items: list[Item], s: Settings, sc: Scope) -> dict:
     return {
         "today": s.today.isoformat(),
         "split": s.split,
-        "ru_days": {c: s.norms.ru(c) for c in CATEGORIES},
         "ru_warn": s.norms.get("ru_warn"),
         "filters": filters(items),
         "categories": _category_counts(scope(items, Scope(
@@ -1020,7 +1013,6 @@ def product(item: Item, s: Settings) -> dict:
             (lbl for c, _, lbl in st.BY_DATE if c == e.status.by_date),
             None,
         ),
-        "ru_term": s.norms.ru(item.category),
         "steps": _steps(e, s),
         "dossier_req": _iso(item.dossier_req),
         "dossier_analysis": _iso(item.dossier_analysis),

@@ -43,7 +43,6 @@ export interface RgsRuPlan {
   tone: Tone;
   got: boolean;
   late: number | null;
-  source: "tracker" | "norm" | null;
 }
 
 export interface RgsKpi {
@@ -109,7 +108,6 @@ export interface RgsChecks {
 export interface RgsOverview {
   today: string;
   split: boolean;
-  ru_days: Record<string, number>;
   ru_warn: number;
   filters: {
     years: { value: string; count: number }[];
@@ -217,7 +215,6 @@ export interface RgsProduct extends RgsRow {
   owner: string | null;
   applicant: string | null;
   status_label: string | null;
-  ru_term: number | null;
   steps: RgsStep[];
   dossier_req: string | null;
   dossier_analysis: string | null;
