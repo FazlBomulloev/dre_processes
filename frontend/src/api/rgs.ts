@@ -43,9 +43,11 @@ export const getRgsMonth = (
   code: string, month: string, params: RgsParams, signal?: AbortSignal,
 ) => get<RgsGroups>(`${base(code)}/months/${month}`, params, signal);
 
-export const getRgsStops = (
-  code: string, params: RgsParams, signal?: AbortSignal,
-) => get<RgsGroups>(`${base(code)}/stops`, params, signal);
+export type RgsParked = "stops" | "paused";
+
+export const getRgsParked = (
+  code: string, kind: RgsParked, params: RgsParams, signal?: AbortSignal,
+) => get<RgsGroups>(`${base(code)}/${kind}`, params, signal);
 
 export const getRgsProducts = (
   code: string, params: RgsParams, signal?: AbortSignal,

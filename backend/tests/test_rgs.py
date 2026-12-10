@@ -446,9 +446,56 @@ async def test_own_rows_only(env):
     )
     viewer = await env.login("vi")
     data = (await viewer.get("/api/rgs/AZ/products")).json()
-    assert data["counts"][""] + data["counts"]["stop"] == count
+    counts = data["counts"]
+    assert counts[""] + counts["stop"] + counts["pause"] == count
     export = await viewer.get("/api/rgs/AZ/products.xlsx")
     assert export.status_code == 403
+
+
+def test_pause_group():
+    items = items_of(EXAMPLE)
+    s = settings()
+    groups = Counter(i.group_code for i in items)
+    paused = sum(
+        n for g, n in groups.items() if g and "долгосроч" in g.casefold()
+    )
+    assert paused == 4
+    assert sum(an.is_pause(i) for i in items) == paused
+    assert not any(an.is_pause(i) and an.is_stop(i) for i in items)
+    data = an.overview(items, s, an.Scope())
+    assert data["paused"] == paused
+    assert data["in_work"] + data["stopped"] + paused == len(items)
+    assert all(not e.off for e in an.active_evs(items, s, an.Scope()))
+    _, _, picked = an.product_evs(items, s, "pause", None, None, None)
+    assert len(picked) == paused
+    _, _, everyone = an.product_evs(items, s, None, None, None, None)
+    assert not any(e.pause for e in everyone)
+
+
+async def test_parked_lists(env):
+    owner = await _loaded(env)
+    overview = (await owner.get("/api/rgs/AZ/overview")).json()
+    for kind, total in (
+        ("paused", overview["paused"]), ("stops", overview["stopped"]),
+    ):
+        for by in ("comment", "manufacturer"):
+            data = (await owner.get(
+                f"/api/rgs/AZ/{kind}", params={"by": by},
+            )).json()
+            assert data["count"] == total
+            assert sum(g["count"] for g in data["groups"]) == total
+    paused = (await owner.get(
+        "/api/rgs/AZ/paused", params={"by": "manufacturer"},
+    )).json()
+    makers = {
+        r["manufacturer"] or an.NO_MAKER
+        for g in paused["groups"] for r in g["rows"]
+    }
+    assert {g["name"] for g in paused["groups"]} == makers
+    variant = paused["groups"][0]["rows"][0]["variants"][0]
+    assert variant["group"] == "pause"
+    bad = await owner.get("/api/rgs/AZ/paused", params={"by": "x"})
+    assert bad.status_code == 422
 
 
 async def test_removed_endpoints(env, tmp_path, today):

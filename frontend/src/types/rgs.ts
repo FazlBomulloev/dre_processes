@@ -1,4 +1,4 @@
-export type RgsGroup = "prep" | "submit" | "exp1" | "exp2" | "ru" | "stop";
+export type RgsGroup = "prep" | "submit" | "exp1" | "exp2" | "ru" | "stop" | "pause";
 export type RgsView = "" | RgsGroup | "red_cycle" | "red_ru";
 export type RgsCategory = "M" | "FS" | "MD";
 export type Tone = "grn" | "amb" | "red" | "na";
@@ -129,6 +129,7 @@ export interface RgsOverview {
     totals: { label: string; count: number; month?: string }[];
   };
   stopped: number;
+  paused: number;
 }
 
 export interface RgsSignal {

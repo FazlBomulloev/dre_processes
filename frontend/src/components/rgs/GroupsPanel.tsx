@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import clsx from "clsx";
 import { formatDate } from "../../lib/format";
@@ -8,7 +8,7 @@ import { ErrorNote, Loading } from "../ui/states";
 import { GroupChip } from "./chips";
 
 export function GroupsPanel({
-  eyebrow, title, data, error, onClose, plans = false,
+  eyebrow, title, data, error, onClose, plans = false, head,
 }: {
   eyebrow: string;
   title: string;
@@ -16,6 +16,7 @@ export function GroupsPanel({
   error: string;
   onClose: () => void;
   plans?: boolean;
+  head?: ReactNode;
 }) {
   return (
     <SidePanel
@@ -25,6 +26,7 @@ export function GroupsPanel({
       width={560}
       gap={22}
     >
+      {head}
       {error && <ErrorNote>{error}</ErrorNote>}
       {!data && !error && <Loading className="py-12" />}
       {data && data.groups.map((g) => (

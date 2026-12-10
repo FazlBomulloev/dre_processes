@@ -26,6 +26,7 @@ type Cat = (typeof CATEGORIES)[number]["value"];
 const FLAGS = [
   { key: "red_cycle", label: "Красный цикл" },
   { key: "red_ru", label: "Красный по РУ" },
+  { key: "pause", label: "На паузе" },
   { key: "stop", label: "Стоп" },
 ];
 
@@ -252,6 +253,9 @@ function Table({
                 )}
                 {r.group === "stop" && (
                   <span className="ml-1.5 text-[11px] text-faint">стоп</span>
+                )}
+                {r.group === "pause" && (
+                  <span className="ml-1.5 text-[11px] text-faint">пауза</span>
                 )}
               </td>
               <td className="whitespace-nowrap px-3 py-3">

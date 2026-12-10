@@ -30,6 +30,7 @@ router = APIRouter(prefix="/rgs/{code}", tags=["rgs"])
 _module = require("module:rgs")
 _MONTH = r"^(\d{4}-(0[1-9]|1[0-2])|overdue)$"
 _VIEW = "^(" + "|".join(an.VIEWS) + ")$"
+_BY = "^(comment|manufacturer)$"
 _CAT = "^(" + "|".join(an.CATEGORIES) + ")$"
 _TONES = {
     an.GRN: "зелёный", an.AMB: "жёлтый", an.RED: "красный",
@@ -155,10 +156,12 @@ def _overview(t: Tracker, sc: an.Scope = an.Scope()):
     )
 
 
-def _stops(t: Tracker, sc: an.Scope = an.Scope()):
+def _parked(
+    t: Tracker, kind: str, sc: an.Scope = an.Scope(), by: str = "comment",
+):
     return cached(
-        CACHE, t.key("stops", sc),
-        lambda: an.stops(t.items, t.settings, sc),
+        CACHE, t.key("parked", kind, by, sc),
+        lambda: an.parked(t.items, t.settings, sc, kind, by),
     )
 
 
@@ -184,7 +187,11 @@ async def warm(
             t = await load(db, market, own)
             if t is None:
                 break
-            for job in (_overview(t), _products(t), _stops(t)):
+            jobs = (
+                _overview(t), _products(t),
+                _parked(t, "stop"), _parked(t, "pause"),
+            )
+            for job in jobs:
                 await job
                 done += 1
     return done
@@ -234,10 +241,20 @@ async def month(
 
 @router.get("/stops")
 async def stops(
+    by: str = Query("comment", pattern=_BY),
     sc: an.Scope = Depends(scope_of),
     t: Tracker = Depends(tracker),
 ):
-    return await _stops(t, sc)
+    return await _parked(t, "stop", sc, by)
+
+
+@router.get("/paused")
+async def paused(
+    by: str = Query("comment", pattern=_BY),
+    sc: an.Scope = Depends(scope_of),
+    t: Tracker = Depends(tracker),
+):
+    return await _parked(t, "pause", sc, by)
 
 
 @router.get("/products")

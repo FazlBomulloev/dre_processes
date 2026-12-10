@@ -11,6 +11,7 @@ export const RGS_GROUPS: { key: string; label: string; codes: string }[] = [
 export const GROUP_LABEL: Record<string, string> = {
   ...Object.fromEntries(RGS_GROUPS.map((g) => [g.key, g.label])),
   stop: "Стоп",
+  pause: "На паузе",
 };
 
 export const GROUP_CHIP: Record<string, string> = {
@@ -20,6 +21,7 @@ export const GROUP_CHIP: Record<string, string> = {
   exp2: "bg-rgs-ink text-white",
   ru: "bg-pos-tint text-pos",
   stop: "bg-seg text-faint",
+  pause: "bg-subtle text-muted-2",
 };
 
 export const TONE_PILL: Record<Tone, string> = {

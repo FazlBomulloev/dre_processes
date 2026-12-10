@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import clsx from "clsx";
 import {
-  getRgsMonth, getRgsOverview, getRgsStops, type RgsParams,
+  getRgsMonth, getRgsOverview, getRgsParked, type RgsParams,
+  type RgsParked,
 } from "../api/rgs";
 import { Page } from "../components/layout/Layout";
 import { PageHeader } from "../components/ui/Card";
@@ -27,6 +28,13 @@ type Cat = (typeof CATEGORIES)[number]["value"];
 
 const OVERDUE = "overdue";
 
+type By = "comment" | "manufacturer";
+
+const BY_OPTIONS: readonly { value: By; label: string }[] = [
+  { value: "comment", label: "По комментарию" },
+  { value: "manufacturer", label: "По производителю" },
+];
+
 export default function RgsOverviewPage() {
   const code = (useParams().code ?? "").toUpperCase();
   return (
@@ -42,7 +50,11 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
   const year = search.get("year") ?? "";
   const tms = search.getAll("tm");
   const month = search.get("month");
-  const stops = search.get("stops") === "1";
+  const parkedParam = search.get("parked");
+  const parked: RgsParked | null =
+    parkedParam === "stops" || parkedParam === "paused" ? parkedParam : null;
+  const by: By = search.get("by") === "manufacturer"
+    ? "manufacturer" : "comment";
   const signalKey = search.get("signal");
   const params: RgsParams = {};
   if (cat) params.cat = cat;
@@ -107,10 +119,21 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
           <Stages d={d} />
           <RuDue d={d} code={code} />
           <div className="grid grid-cols-[minmax(0,8fr)_minmax(0,4fr)] items-stretch gap-5 max-lg:grid-cols-1">
-            <Months d={d} onPick={(m) => set({ month: m, stops: null })} />
+            <Months d={d} onPick={(m) => set({ month: m, parked: null, by: null })} />
             <Durations d={d} />
           </div>
-          <Stopped d={d} onOpen={() => set({ stops: "1", month: null })} />
+          <div className="grid grid-cols-2 gap-5 max-lg:grid-cols-1">
+            <Parked
+              title="Остановлено"
+              count={d.stopped}
+              onOpen={() => set({ parked: "stops", month: null })}
+            />
+            <Parked
+              title="На паузе"
+              count={d.paused}
+              onOpen={() => set({ parked: "paused", month: null })}
+            />
+          </div>
         </>
       )}
       {month && (
@@ -128,11 +151,14 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
           onClose={() => set({ signal: null })}
         />
       )}
-      {stops && (
-        <StopsPanel
+      {parked && (
+        <ParkedPanel
           code={code}
+          kind={parked}
+          by={by}
           params={params}
-          onClose={() => set({ stops: null })}
+          onBy={(v) => set({ by: v === "comment" ? null : v })}
+          onClose={() => set({ parked: null, by: null })}
         />
       )}
     </Page>
@@ -648,17 +674,23 @@ function Bar({
   );
 }
 
-function Stopped({ d, onOpen }: { d: RgsOverview; onOpen: () => void }) {
+function Parked({
+  title, count, onOpen,
+}: {
+  title: string;
+  count: number;
+  onOpen: () => void;
+}) {
   return (
     <div className="anim-rise flex items-center justify-between gap-3 rounded-[18px] bg-surface px-6 py-4">
       <span className="flex flex-wrap items-baseline gap-x-2.5 text-[15px] font-semibold text-fg">
-        Остановлено
-        <b className="text-lg font-bold tabular-nums">{d.stopped}</b>
+        {title}
+        <b className="text-lg font-bold tabular-nums">{count}</b>
         <span className="text-[13px] font-medium text-muted">
           в KPI и блоках выше не учитываются
         </span>
       </span>
-      {d.stopped > 0 && (
+      {count > 0 && (
         <button
           type="button"
           onClick={onOpen}
@@ -701,26 +733,38 @@ function MonthPanel({
   );
 }
 
-function StopsPanel({
-  code, params, onClose,
+function ParkedPanel({
+  code, kind, by, params, onBy, onClose,
 }: {
   code: string;
+  kind: RgsParked;
+  by: By;
   params: RgsParams;
+  onBy: (by: By) => void;
   onClose: () => void;
 }) {
   const data = useFetch(
-    (signal) => getRgsStops(code, params, signal),
-    [code, JSON.stringify(params)],
+    (signal) => getRgsParked(code, kind, { ...params, by }, signal),
+    [code, kind, by, JSON.stringify(params)],
     "Не удалось загрузить список",
   );
   const d = data.loading ? null : data.data;
+  const title = kind === "stops" ? "Остановлено" : "На паузе";
   return (
     <GroupsPanel
-      eyebrow="по причине остановки"
-      title={`Остановлено: ${d?.count ?? "…"}`}
+      eyebrow={by === "comment" ? "по комментарию" : "по производителю"}
+      title={`${title}: ${d?.count ?? "…"}`}
       data={d}
       error={data.error}
       onClose={onClose}
+      head={(
+        <Seg
+          label="Группировка"
+          options={BY_OPTIONS}
+          value={by}
+          onChange={onBy}
+        />
+      )}
     />
   );
 }

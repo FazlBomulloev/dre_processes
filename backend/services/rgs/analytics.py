@@ -95,10 +95,11 @@ SIGNALS = (
     ("s7", "2-й инвойс получен {n} назад, не оплачен"),
 )
 MONTH_SIGNALS = frozenset({"s2"})
-VIEWS = (*st.GROUP_KEYS, "stop", "red_cycle", "red_ru")
+VIEWS = (*st.GROUP_KEYS, "stop", "pause", "red_cycle", "red_ru")
 MONTHS_AHEAD = 13
 OVERDUE = "overdue"
 NO_REASON = "Без комментария"
+NO_MAKER = "Без производителя"
 NO_MANAGER = "Без менеджера"
 
 
@@ -200,6 +201,7 @@ class Status:
 class Ev:
     item: Item
     stop: bool
+    pause: bool
     manager: str | None
     status: Status
     group: str
@@ -212,6 +214,16 @@ class Ev:
     @property
     def cycle(self) -> Span:
         return self.spans["t1"]
+
+    @property
+    def off(self) -> bool:
+        return self.stop or self.pause
+
+    @property
+    def state(self) -> str:
+        if self.stop:
+            return "stop"
+        return "pause" if self.pause else self.group
 
 
 def rnd(value: float) -> int:
@@ -246,6 +258,11 @@ def is_stop(item: Item) -> bool:
         return True
     code = item.status_code or ""
     return not group and code.startswith("s")
+
+
+def is_pause(item: Item) -> bool:
+    group = (item.group_code or "").casefold()
+    return "долгосроч" in group and not is_stop(item)
 
 
 def manager(item: Item, s: Settings) -> str | None:
@@ -414,9 +431,11 @@ def evaluate(item: Item, s: Settings) -> Ev:
     info = status(item, s)
     rank = st.ORDER[info.by_date] if info.by_date else info.rank
     stop = is_stop(item)
+    pause = is_pause(item)
     return Ev(
         item=item,
         stop=stop,
+        pause=pause,
         manager=manager(item, s),
         status=info,
         group=st.group_of(rank) or "prep",
@@ -424,7 +443,7 @@ def evaluate(item: Item, s: Settings) -> Ev:
         delay=delay(item, s),
         due=submit_due(item, s),
         ru=ru,
-        checks=[] if stop else _checks(item, info, s),
+        checks=[] if stop or pause else _checks(item, info, s),
     )
 
 
@@ -516,7 +535,7 @@ def kpis(evs: list[Ev], s: Settings) -> list[dict]:
 
 
 def active_evs(items: list[Item], s: Settings, sc: Scope) -> list[Ev]:
-    return [e for e in _evs(scope(items, sc), s) if not e.stop]
+    return [e for e in _evs(scope(items, sc), s) if not e.off]
 
 
 def _gap(start: date | None, end: date | None) -> int | None:
@@ -786,7 +805,7 @@ def filters(items: list[Item]) -> dict:
 def _category_counts(items: list[Item]) -> dict:
     out = {"": 0, **dict.fromkeys(CATEGORIES, 0)}
     for item in items:
-        if is_stop(item):
+        if is_stop(item) or is_pause(item):
             continue
         out[""] += 1
         if item.category in CATEGORIES:
@@ -797,7 +816,7 @@ def _category_counts(items: list[Item]) -> dict:
 def overview(items: list[Item], s: Settings, sc: Scope) -> dict:
     scoped = scope(items, sc)
     evs = _evs(scoped, s)
-    active = [e for e in evs if not e.stop]
+    active = [e for e in evs if not e.off]
     return {
         "today": s.today.isoformat(),
         "split": s.split,
@@ -815,11 +834,12 @@ def overview(items: list[Item], s: Settings, sc: Scope) -> dict:
         "funnel": _funnel(active),
         "months": _months(active, s),
         "stopped": sum(e.stop for e in evs),
+        "paused": sum(e.pause for e in evs),
     }
 
 
 def checks(items: list[Item], s: Settings, sc: Scope) -> dict:
-    active = [e for e in _evs(scope(items, sc), s) if not e.stop]
+    active = [e for e in _evs(scope(items, sc), s) if not e.off]
     rows = _check_rows(active)
     return {"count": len(rows), "items": rows}
 
@@ -832,7 +852,7 @@ def _variant(e: Ev) -> dict:
         "form": item.form,
         "dose": item.dose,
         "pack": item.pack,
-        "group": "stop" if e.stop else e.group,
+        "group": e.state,
         "ru_plan": _iso(e.ru.plan),
     }
 
@@ -870,18 +890,27 @@ def _groups(evs: list[Ev], key) -> list[dict]:
 def month(items: list[Item], s: Settings, key: str, sc: Scope) -> dict:
     picked = [
         e for e in _evs(scope(items, sc), s)
-        if not e.stop and _bucket(e, s) == key
+        if not e.off and _bucket(e, s) == key
     ]
     return {"month": key, "count": len(picked), "groups": _groups(
-        picked, lambda e: e.item.manufacturer or "Без производителя",
+        picked, _by_maker,
     )}
 
 
-def stops(items: list[Item], s: Settings, sc: Scope) -> dict:
-    stopped = [e for e in _evs(scope(items, sc), s) if e.stop]
-    return {"count": len(stopped), "groups": _groups(
-        stopped, lambda e: (e.item.comment or NO_REASON).strip(),
-    )}
+def _by_maker(e: Ev) -> str:
+    return (e.item.manufacturer or NO_MAKER).strip()
+
+
+def _by_comment(e: Ev) -> str:
+    return (e.item.comment or NO_REASON).strip()
+
+
+def parked(
+    items: list[Item], s: Settings, sc: Scope, kind: str, by: str,
+) -> dict:
+    picked = [e for e in _evs(scope(items, sc), s) if e.state == kind]
+    key = _by_maker if by == "manufacturer" else _by_comment
+    return {"count": len(picked), "groups": _groups(picked, key)}
 
 
 def _row(e: Ev) -> dict:
@@ -897,7 +926,7 @@ def _row(e: Ev) -> dict:
         "category": item.category,
         "is_new": item.is_new,
         "manager": e.manager,
-        "group": "stop" if e.stop else e.group,
+        "group": e.state,
         "status_code": item.status_code,
         "status_by_date": e.status.by_date,
         "status_issue": e.status.issue is not None,
@@ -913,6 +942,8 @@ def _row(e: Ev) -> dict:
 def _order(e: Ev) -> tuple:
     item = e.item
     if e.stop:
+        return (4, date.max, item.tm)
+    if e.pause:
         return (3, date.max, item.tm)
     if item.submitted:
         return (0, item.submitted, item.tm)
@@ -922,9 +953,9 @@ def _order(e: Ev) -> tuple:
 
 
 def _in_view(e: Ev, view: str) -> bool:
-    if view == "stop":
-        return e.stop
-    if e.stop:
+    if view in ("stop", "pause"):
+        return e.state == view
+    if e.off:
         return False
     if view == "red_cycle":
         return e.cycle.tone == RED
@@ -950,7 +981,7 @@ def product_evs(
     evs = _evs(scoped, s)
     names: dict[str, int] = defaultdict(int)
     for e in evs:
-        if not e.stop:
+        if not e.off:
             names[e.manager or NO_MANAGER] += 1
     if mgr:
         evs = [e for e in evs if (e.manager or NO_MANAGER) == mgr]
