@@ -24,7 +24,6 @@ import type { RgsProduct, RgsRow, RgsRuPlan, RgsStep } from "../types/rgs";
 type Cat = (typeof CATEGORIES)[number]["value"];
 
 const FLAGS = [
-  { key: "red_cycle", label: "Красный цикл" },
   { key: "red_ru", label: "Красный по РУ" },
   { key: "pause", label: "На паузе" },
   { key: "stop", label: "Стоп" },
@@ -76,7 +75,8 @@ function Products({ code, dataDate }: { code: string; dataDate: string | null })
   const d = data.data;
   const selected = picked ?? d?.items[0]?.id ?? null;
   const tabs = [
-    { key: "", label: "Все" },
+    { key: "all", label: "Всего" },
+    { key: "", label: "В работе" },
     ...RGS_GROUPS.filter((g) => g.key !== "ru" || (d?.counts.ru ?? 0) > 0),
     ...FLAGS,
   ];

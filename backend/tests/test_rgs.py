@@ -245,6 +245,8 @@ def test_design_kpis(tmp_path):
     }
     assert data["kpis"][0]["base"] == "0 из 10 поданных"
     assert [f["count"] for f in data["funnel"]] == [0, 0, 1, 9, 0]
+    assert [r["tm"] for r in data["funnel"][2]["items"]] == ["PANOLECT"]
+    assert len(data["funnel"][3]["items"]) == 9
     assert "managers" not in data and "checks" not in data
     assert [r["days"] for r in data["ru_due"]] == [-80, -80, -80, -62,
                                                    -62, -62]
@@ -319,7 +321,11 @@ def test_scope_filters(tmp_path):
     assert only["filters"]["years"] == [
         {"value": "2026", "count": 1}, {"value": "2025", "count": 9},
     ]
-    assert len(only["filters"]["products"]) == 9
+    assert len(only["filters"]["products"]) == 10
+    one = an.overview(items, s, an.Scope(
+        tms=("NEUROCRIN · INJ · 5 MG / ML",),
+    ))
+    assert one["in_work"] == 1
 
 
 async def test_norms_sheet(env, tmp_path, today):
@@ -352,7 +358,7 @@ async def test_no_split_columns(env, tmp_path, today):
     owner = await _upload(env, path)
     data = (await owner.get("/api/rgs/AZ/overview")).json()
     stages = {s["key"]: s for s in data["stages"]}
-    assert stages["e1"]["tone"] == "na" and "e23" not in stages
+    assert not {"e1", "e4", "e6", "e23"} & set(stages)
     assert stages["t1"]["fact"] == 286
     assert data["split"] is False
     products = (await owner.get("/api/rgs/AZ/products")).json()
@@ -370,6 +376,7 @@ async def test_api_views(env, tmp_path, today):
     data = (await owner.get("/api/rgs/AZ/products")).json()
     assert data["counts"]["exp1"] == 1 and data["counts"]["exp2"] == 9
     assert data["counts"]["red_cycle"] == 10
+    assert data["counts"]["all"] == 10
     assert "check" not in data["counts"]
     assert data["counts"]["red_ru"] == 6
     assert [m["name"] for m in data["managers"]] == ["Чоми", "Исфандиер"]
@@ -526,7 +533,8 @@ def test_invoice_and_payment_stages():
     assert (stages["inv1"]["fact"], stages["inv1"]["count"]) == (15, 2)
     assert (stages["pay"]["fact"], stages["pay"]["count"]) == (12, 1)
     assert stages["pay"]["norm"] is None and stages["pay"]["tone"] == "na"
-    assert [x["key"] for x in data["stages"]].index("inv1") == 3
+    assert [x["key"] for x in data["stages"]].index("inv1") == 2
+    assert (stages["exp2"]["fact"], stages["exp2"]["count"]) == (44, 1)
 
 
 def test_days_at_registrar():
@@ -580,6 +588,39 @@ def test_signals():
     tight = settings(split=False, norms=Norms({"s4": 10}))
     hits = an.signals([an.evaluate(fresh, tight)], tight)
     assert [x["key"] for x in hits] == ["s4"]
+
+
+def test_parked_only_in_funnel_total():
+    s = settings()
+    items = [
+        an.Item(
+            id=n, tm=tm, category="M", group_code=group,
+            task_date=date(year, 1, 1), submitted=date(year, 2, 1),
+        )
+        for n, (tm, group, year) in enumerate((
+            ("A", None, 2026), ("B", "СТОП", 2025),
+            ("C", "03 долгосрочная подготовка", 2026),
+        ), start=1)
+    ]
+    data = an.overview(items, s, an.Scope())
+    assert (data["in_work"], data["stopped"], data["paused"]) == (1, 1, 1)
+    assert data["filters"]["years"] == [{"value": "2026", "count": 1}]
+    assert [p["tm"] for p in data["filters"]["products"]] == ["A"]
+    assert sum(f["count"] for f in data["funnel"]) == 1
+
+
+def test_second_invoice_signal_only_for_drugs():
+    s = settings()
+    evs = [
+        an.evaluate(an.Item(
+            id=n, tm=cat, category=cat, task_date=date(2025, 1, 1),
+            submitted=date(2025, 6, 1), exp1_paid=date(2025, 7, 1),
+        ), s)
+        for n, cat in enumerate(("M", "FS", "MD"), start=1)
+    ]
+    (hit,) = an.signals(evs, s)
+    assert hit["key"] == "s6" and hit["drugs_only"]
+    assert [r["tm"] for r in hit["items"]] == ["M"]
 
 
 def test_signal_norm_codes():

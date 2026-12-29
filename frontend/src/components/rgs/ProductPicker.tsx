@@ -3,11 +3,12 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import clsx from "clsx";
 import { useOutsideClose } from "../../hooks/useDismiss";
 import { plural } from "../../lib/vpc";
+import type { RgsProductOption } from "../../types/rgs";
 
 export function ProductPicker({
   options, value, onChange,
 }: {
-  options: { tm: string; count: number }[];
+  options: RgsProductOption[];
   value: string[];
   onChange: (next: string[]) => void;
 }) {
@@ -20,7 +21,7 @@ export function ProductPicker({
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle
-      ? options.filter((o) => o.tm.toLowerCase().includes(needle))
+      ? options.filter((o) => o.value.toLowerCase().includes(needle))
       : options;
   }, [options, query]);
 
@@ -28,9 +29,9 @@ export function ProductPicker({
     if (!open) setDraft(value);
     setOpen((v) => !v);
   };
-  const flip = (tm: string) =>
+  const flip = (key: string) =>
     setDraft((prev) =>
-      prev.includes(tm) ? prev.filter((t) => t !== tm) : [...prev, tm]);
+      prev.includes(key) ? prev.filter((t) => t !== key) : [...prev, key]);
   const apply = () => {
     onChange([...draft].sort());
     setOpen(false);
@@ -98,14 +99,14 @@ export function ProductPicker({
               </span>
             )}
             {shown.map((o) => {
-              const on = picked.has(o.tm);
+              const on = picked.has(o.value);
               return (
                 <button
-                  key={o.tm}
+                  key={o.value}
                   type="button"
                   role="checkbox"
                   aria-checked={on}
-                  onClick={() => flip(o.tm)}
+                  onClick={() => flip(o.value)}
                   className="tr-soft flex items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-3 py-2 text-left text-sm hover:bg-subtle"
                 >
                   <span
@@ -116,8 +117,11 @@ export function ProductPicker({
                   >
                     {on && <Check size={11} strokeWidth={3} />}
                   </span>
-                  <span className={clsx("min-w-0 flex-1 truncate", on && "font-semibold")}>
-                    {o.tm}
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className={clsx("truncate", on && "font-semibold")}>
+                      {o.tm}
+                    </span>
+                    <span className="truncate text-xs text-faint">{o.sub}</span>
                   </span>
                   {o.count > 1 && (
                     <span className="shrink-0 text-xs tabular-nums text-faint">

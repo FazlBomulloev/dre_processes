@@ -21,8 +21,8 @@ import { formatDate } from "../lib/format";
 import {
   CATEGORIES, TONE_LABEL, monthEnd, monthShort, monthTitle, rgsUrl,
 } from "../lib/rgs";
-import { plural } from "../lib/vpc";
-import type { RgsOverview, RgsSignal } from "../types/rgs";
+import { formatPct, plural } from "../lib/vpc";
+import type { RgsFunnelStage, RgsOverview, RgsSignal } from "../types/rgs";
 
 type Cat = (typeof CATEGORIES)[number]["value"];
 
@@ -56,6 +56,7 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
   const by: By = search.get("by") === "manufacturer"
     ? "manufacturer" : "comment";
   const signalKey = search.get("signal");
+  const stageKey = search.get("stage");
   const params: RgsParams = {};
   if (cat) params.cat = cat;
   if (year) params.year = year;
@@ -80,6 +81,7 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
   );
   const d = data.data;
   const signal = d?.signals.find((x) => x.key === signalKey) ?? null;
+  const stage = d?.funnel.find((x) => x.key === stageKey) ?? null;
 
   return (
     <Page maxWidth={1240} dim={data.loading && !!data.data}>
@@ -112,6 +114,11 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
       {d && (
         <>
           <KpiGrid kpis={d.kpis} />
+          <StageFunnel
+            d={d}
+            onPick={(key) => set({ stage: key })}
+            onParked={(kind) => set({ parked: kind, month: null })}
+          />
           <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-5 max-lg:grid-cols-1">
             <Signals d={d} onPick={(key) => set({ signal: key })} />
             <Funnel d={d} />
@@ -122,18 +129,6 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
             <Months d={d} onPick={(m) => set({ month: m, parked: null, by: null })} />
             <Durations d={d} />
           </div>
-          <div className="grid grid-cols-2 gap-5 max-lg:grid-cols-1">
-            <Parked
-              title="Остановлено"
-              count={d.stopped}
-              onOpen={() => set({ parked: "stops", month: null })}
-            />
-            <Parked
-              title="На паузе"
-              count={d.paused}
-              onOpen={() => set({ parked: "paused", month: null })}
-            />
-          </div>
         </>
       )}
       {month && (
@@ -142,6 +137,13 @@ function Overview({ code, dataDate }: { code: string; dataDate: string | null })
           month={month}
           params={params}
           onClose={() => set({ month: null })}
+        />
+      )}
+      {stage && (
+        <StagePanel
+          code={code}
+          stage={stage}
+          onClose={() => set({ stage: null })}
         />
       )}
       {signal && (
@@ -209,6 +211,151 @@ function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
+const FUNNEL_FILL: Record<string, string> = {
+  prep: "bg-accent-bar",
+  submit: "bg-accent-bar",
+  exp1: "bg-st-contract",
+  exp2: "bg-st-contract",
+  ru: "bg-st-result",
+};
+
+const FUNNEL_ROW = "-mx-2 grid grid-cols-[220px_minmax(0,1fr)_130px] items-center gap-4 px-2 py-0.5 max-md:grid-cols-[96px_minmax(0,1fr)_84px] max-md:gap-2";
+
+function StageFunnel({
+  d, onPick, onParked,
+}: {
+  d: RgsOverview;
+  onPick: (key: string) => void;
+  onParked: (kind: RgsParked) => void;
+}) {
+  const steps = d.funnel.map((f, i) => ({
+    ...f,
+    reached: d.funnel.slice(i).reduce((sum, x) => sum + x.count, 0),
+  }));
+  const total = d.in_work + d.stopped + d.paused;
+  const top = Math.max(1, total);
+  const parked: [RgsParked, number, string][] = [
+    ["stops", d.stopped, "стоп"],
+    ["paused", d.paused, "на паузе"],
+  ];
+  return (
+    <SectionCard
+      title="Воронка по этапам"
+      note="в полосе — сколько проектов дошли до этапа · справа — сколько сейчас на нём, нажмите, чтобы увидеть список"
+    >
+      <div className="flex flex-col gap-1">
+        <div className={FUNNEL_ROW}>
+          <span className="flex min-w-0 flex-col text-[13px] leading-tight">
+            <span className="font-semibold">Всего</span>
+            <span className="text-xs text-faint">в работе + стоп + пауза</span>
+          </span>
+          <span className="flex h-[38px] items-center justify-center rounded-lg bg-rgs-ink text-[15px] font-semibold tabular-nums text-white">
+            {total}
+          </span>
+          <span className="flex flex-col items-start leading-tight">
+            {parked.map(([kind, count, label]) => (
+              <button
+                key={kind}
+                type="button"
+                disabled={!count}
+                onClick={() => onParked(kind)}
+                className="border-0 bg-transparent p-0 text-[13px] text-muted enabled:hover:text-accent disabled:cursor-default"
+              >
+                <b className="font-semibold tabular-nums">{count}</b> {label}
+              </button>
+            ))}
+          </span>
+        </div>
+        {steps.map((s, i) => {
+          const prev = steps[i - 1]?.reached;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              disabled={!s.count}
+              onClick={() => onPick(s.key)}
+              title={`${s.name}: дошли ${s.reached}, сейчас ${s.count}`}
+              className={clsx(
+                FUNNEL_ROW,
+                "tr-soft rounded-lg border-0 bg-transparent text-left text-fg enabled:hover:bg-canvas disabled:cursor-default",
+              )}
+            >
+              <span className="flex min-w-0 flex-col text-[13px] leading-tight">
+                <span className="font-semibold">{s.name}</span>
+                <span className="text-xs text-faint">{s.codes}</span>
+              </span>
+              <span className="flex h-[38px] justify-center">
+                <span
+                  className={clsx(
+                    "flex h-full items-center justify-center rounded-lg text-[15px] font-semibold tabular-nums text-white",
+                    FUNNEL_FILL[s.key],
+                  )}
+                  style={{ width: `${Math.max((s.reached / top) * 100, 12)}%` }}
+                >
+                  {s.reached}
+                </span>
+              </span>
+              <span className="flex flex-col leading-tight">
+                <span className="text-[13px] text-muted">
+                  <b className="text-base font-semibold tabular-nums text-fg">
+                    {s.count}
+                  </b>{" "}
+                  сейчас
+                </span>
+                <span className="text-xs tabular-nums text-muted-2">
+                  {i === 0
+                    ? "все в работе"
+                    : `${formatPct(prev ? (s.reached / prev) * 100 : null)} из пред.`}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </SectionCard>
+  );
+}
+
+function StagePanel({
+  code, stage, onClose,
+}: {
+  code: string;
+  stage: RgsFunnelStage;
+  onClose: () => void;
+}) {
+  return (
+    <SidePanel
+      onClose={onClose}
+      eyebrow={`Сейчас на этапе · ${stage.count} ${plural(
+        stage.count, "проект", "проекта", "проектов",
+      )}`}
+      title={stage.name}
+      width={560}
+      gap={12}
+    >
+      <div className="flex flex-col">
+        {stage.items.map((r) => (
+          <Link
+            key={r.id}
+            to={`${rgsUrl(code, "products")}?item=${r.id}`}
+            className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-1 py-2.5 text-[13px] text-fg hover:bg-subtle hover:text-fg"
+          >
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate font-semibold">{r.tm}</span>
+              <span className="truncate text-[11px] text-faint">{r.sub}</span>
+            </span>
+            <span className="truncate text-muted">{r.manager ?? "—"}</span>
+            <span className="flex flex-col items-end leading-tight tabular-nums">
+              <span className="text-[11px] text-faint">план РУ</span>
+              {r.plan ? formatDate(r.plan) : "нет плана"}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </SidePanel>
+  );
+}
+
 function Signals({
   d, onPick,
 }: {
@@ -250,6 +397,7 @@ function Signals({
                 {s.title}
               </span>
               <span className="text-[13px] font-medium text-muted">
+                {s.drugs_only && "только лекарства · "}
                 порог {s.limit} дн. · нажмите, чтобы увидеть список
               </span>
             </span>
@@ -345,8 +493,8 @@ function Stages({ d }: { d: RgsOverview }) {
       </div>
       {!d.split && (
         <span className="text-xs text-faint">
-          В трекере нет дат dcz и dh: комплектация считается до даты «АД»
-          (анализ досье), передача и подача отдельно не показываются.
+          В трекере нет дат dcz и dh: передача и подача отдельно не
+          показываются.
         </span>
       )}
     </SectionCard>
@@ -671,35 +819,6 @@ function Bar({
         {label}
       </span>
     </button>
-  );
-}
-
-function Parked({
-  title, count, onOpen,
-}: {
-  title: string;
-  count: number;
-  onOpen: () => void;
-}) {
-  return (
-    <div className="anim-rise flex items-center justify-between gap-3 rounded-[18px] bg-surface px-6 py-4">
-      <span className="flex flex-wrap items-baseline gap-x-2.5 text-[15px] font-semibold text-fg">
-        {title}
-        <b className="text-lg font-bold tabular-nums">{count}</b>
-        <span className="text-[13px] font-medium text-muted">
-          в KPI и блоках выше не учитываются
-        </span>
-      </span>
-      {count > 0 && (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="shrink-0 border-0 bg-transparent p-0 text-sm font-semibold text-accent hover:text-accent-hover"
-        >
-          Открыть список →
-        </button>
-      )}
-    </div>
   );
 }
 

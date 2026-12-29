@@ -35,9 +35,8 @@ STAGES = (
 )
 STAGE_BY_CODE = {s[0]: s for s in STAGES}
 NEED_SPLIT = frozenset({"e2", "e3", "e23"})
-OVERVIEW_STAGES = (
-    "e1", "e23", "t1", "inv1", "pay", "e4", "e5", "e6", "reg",
-)
+OVERVIEW_STAGES = ("e23", "t1", "inv1", "pay", "exp2", "reg")
+EXP2_WAIT = ("Специализированная экспертиза", "оплата 1-й → инвойс 2-й")
 UNNORMED = {
     "inv1": ("Подача → 1-й инвойс", "dha → инвойс 1"),
     "pay": ("Оплата экспертиз", "инвойс → оплата, 1-я + 2-я"),
@@ -73,8 +72,6 @@ DURATIONS = (
      (("dossier_req", "dossier_analysis"),)),
     ("analysis_submit", "от анализа досье до подачи",
      (("dossier_analysis", "submitted"),)),
-    ("invoice_paid", "от инвойса до оплаты",
-     (("exp1_invoice", "exp1_paid"), ("exp2_invoice", "exp2_paid"))),
 )
 COMMENTS = (
     ("comment", "JS / IZ (Comments)"),
@@ -95,7 +92,10 @@ SIGNALS = (
     ("s7", "2-й инвойс получен {n} назад, не оплачен"),
 )
 MONTH_SIGNALS = frozenset({"s2"})
-VIEWS = (*st.GROUP_KEYS, "stop", "pause", "red_cycle", "red_ru")
+DRUG_SIGNALS = frozenset({"s6"})
+VIEWS = (
+    *st.GROUP_KEYS, "stop", "pause", "red_cycle", "red_ru", "all",
+)
 MONTHS_AHEAD = 13
 OVERDUE = "overdue"
 NO_REASON = "Без комментария"
@@ -457,8 +457,15 @@ def scope(items: list[Item], sc: Scope) -> list[Item]:
         ]
     if sc.tms:
         wanted = {norm(t) for t in sc.tms}
-        out = [i for i in out if norm(i.tm) in wanted]
+        out = [
+            i for i in out
+            if norm(i.tm) in wanted or norm(variant_name(i)) in wanted
+        ]
     return out
+
+
+def variant_name(item: Item) -> str:
+    return " · ".join(v for v in (item.tm, item.form, item.dose) if v)
 
 
 def _evs(items: list[Item], s: Settings) -> list[Ev]:
@@ -565,6 +572,10 @@ def at_registrar(item: Item, s: Settings) -> int | None:
     return _gap(item.submitted, s.today)
 
 
+def exp2_wait(item: Item) -> int | None:
+    return _gap(item.exp1_paid, item.exp2_invoice)
+
+
 def _unnormed(evs: list[Ev], code: str, s: Settings) -> dict:
     name, codes = UNNORMED[code]
     measures = {
@@ -592,6 +603,8 @@ def _signal_of(item: Item, s: Settings) -> tuple[str, int] | None:
     if last is None or last >= len(SIGNALS):
         return None
     code = SIGNALS[last][0]
+    if code in DRUG_SIGNALS and item.category != "M":
+        return None
     waited = (s.today - dates[last]).days
     if waited <= s.norms.get(code):
         return None
@@ -625,6 +638,7 @@ def signals(evs: list[Ev], s: Settings) -> list[dict]:
             "key": code,
             "title": title.format(n=_limit_text(code, limit)),
             "limit": limit,
+            "drugs_only": code in DRUG_SIGNALS,
             "count": len(rows),
             "max": rows[0]["days"],
             "items": rows,
@@ -640,12 +654,19 @@ def _stage_block(evs: list[Ev], s: Settings, cat: str | None) -> list:
         if code in UNNORMED:
             out.append(_unnormed(evs, code, s))
             continue
-        _, name, codes, _, _ = STAGE_BY_CODE[code]
-        facts = [
-            e.spans[code].fact for e in evs
-            if e.spans[code].fact is not None and not e.spans[code].running
-        ]
-        norm_days = s.norms.stage(code, cat)
+        if code == "exp2":
+            name, codes = EXP2_WAIT
+            waits = (exp2_wait(e.item) for e in evs)
+            facts = [days for days in waits if days is not None]
+            norm_days = s.norms.stage("e5", cat)
+        else:
+            _, name, codes, _, _ = STAGE_BY_CODE[code]
+            facts = [
+                e.spans[code].fact for e in evs
+                if e.spans[code].fact is not None
+                and not e.spans[code].running
+            ]
+            norm_days = s.norms.stage(code, cat)
         fact = rnd(mean(facts)) if facts else None
         red = red_at(norm_days) if norm_days is not None else None
         out.append({
@@ -676,13 +697,21 @@ def _ru_due(evs: list[Ev]) -> list[dict]:
 
 
 def _funnel(evs: list[Ev]) -> list[dict]:
-    return [
-        {
+    out = []
+    for key, name, codes in st.GROUPS:
+        rows = [
+            {
+                "id": e.item.id, "tm": e.item.tm, "sub": _sub(e.item),
+                "manager": e.manager, "plan": _iso(e.ru.plan),
+            }
+            for e in evs if e.group == key
+        ]
+        rows.sort(key=lambda r: (r["plan"] or "9999", r["tm"]))
+        out.append({
             "key": key, "name": name, "codes": codes,
-            "count": sum(e.group == key for e in evs),
-        }
-        for key, name, codes in st.GROUPS
-    ]
+            "count": len(rows), "items": rows,
+        })
+    return out
 
 
 def _month(value: date) -> str:
@@ -786,9 +815,16 @@ def _check_rows(evs: list[Ev]) -> list[dict]:
 
 def filters(items: list[Item]) -> dict:
     years: dict[int, int] = defaultdict(int)
-    counts: dict[str, int] = defaultdict(int)
+    products_: dict[str, dict] = {}
     for item in items:
-        counts[item.tm] += 1
+        if is_stop(item) or is_pause(item):
+            continue
+        value = variant_name(item)
+        row = products_.setdefault(value, {
+            "value": value, "tm": item.tm, "count": 0,
+            "sub": " · ".join(v for v in (item.form, item.dose) if v),
+        })
+        row["count"] += 1
         if item.task_date:
             years[item.task_date.year] += 1
     return {
@@ -796,9 +832,7 @@ def filters(items: list[Item]) -> dict:
             {"value": str(y), "count": n}
             for y, n in sorted(years.items(), reverse=True)
         ],
-        "products": [
-            {"tm": tm, "count": n} for tm, n in sorted(counts.items())
-        ],
+        "products": [row for _, row in sorted(products_.items())],
     }
 
 
@@ -953,6 +987,8 @@ def _order(e: Ev) -> tuple:
 
 
 def _in_view(e: Ev, view: str) -> bool:
+    if view == "all":
+        return True
     if view in ("stop", "pause"):
         return e.state == view
     if e.off:

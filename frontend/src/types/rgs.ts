@@ -1,5 +1,5 @@
 export type RgsGroup = "prep" | "submit" | "exp1" | "exp2" | "ru" | "stop" | "pause";
-export type RgsView = "" | RgsGroup | "red_cycle" | "red_ru";
+export type RgsView = "" | RgsGroup | "red_cycle" | "red_ru" | "all";
 export type RgsCategory = "M" | "FS" | "MD";
 export type Tone = "grn" | "amb" | "red" | "na";
 
@@ -105,13 +105,20 @@ export interface RgsChecks {
   items: RgsCheck[];
 }
 
+export interface RgsProductOption {
+  value: string;
+  tm: string;
+  sub: string;
+  count: number;
+}
+
 export interface RgsOverview {
   today: string;
   split: boolean;
   ru_warn: number;
   filters: {
     years: { value: string; count: number }[];
-    products: { tm: string; count: number }[];
+    products: RgsProductOption[];
   };
   categories: Record<string, number>;
   in_work: number;
@@ -120,7 +127,7 @@ export interface RgsOverview {
   stages: RgsStageAvg[];
   durations: RgsDuration[];
   ru_due: RgsRuDue[];
-  funnel: { key: string; name: string; codes: string; count: number }[];
+  funnel: RgsFunnelStage[];
   months: {
     items: RgsMonth[];
     overdue: number;
@@ -132,10 +139,25 @@ export interface RgsOverview {
   paused: number;
 }
 
+export interface RgsFunnelStage {
+  key: string;
+  name: string;
+  codes: string;
+  count: number;
+  items: {
+    id: number;
+    tm: string;
+    sub: string;
+    manager: string | null;
+    plan: string | null;
+  }[];
+}
+
 export interface RgsSignal {
   key: string;
   title: string;
   limit: number;
+  drugs_only: boolean;
   count: number;
   max: number;
   items: {
