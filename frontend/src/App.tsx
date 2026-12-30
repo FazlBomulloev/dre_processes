@@ -20,6 +20,7 @@ import VpcFunnelPage from "./pages/VpcFunnelPage";
 import VpcListPage from "./pages/VpcListPage";
 import VpcOffersPage from "./pages/VpcOffersPage";
 import VpcHome from "./pages/VpcOverviewPage";
+import Vpc2Root from "./pages/vpc2/Vpc2Root";
 
 function Guard() {
   const { user, pending } = useSession();
@@ -144,6 +145,12 @@ function AppRoutes() {
           path="/vpc/:section/list"
           element={
             <Allowed when={vpc}><VpcListPage /></Allowed>
+          }
+        />
+        <Route
+          path="/vpc2/*"
+          element={
+            <Allowed when={vpc}><Vpc2Root /></Allowed>
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />

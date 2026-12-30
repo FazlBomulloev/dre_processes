@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Factory, LayoutGrid, ScrollText, Settings2, Upload, Users,
+  Factory, LayoutGrid, Radar, ScrollText, Settings2, Upload, Users,
 } from "lucide-react";
 
 type Can = (permission: string) => boolean;
@@ -20,6 +20,10 @@ export const GENERAL_NAV: GeneralLink[] = [
   },
   {
     to: "/vpc", label: "ВПЦ · все рынки", icon: Factory,
+    allowed: (can) => can("module:vpc"),
+  },
+  {
+    to: "/vpc2", label: "ВПЦ2 · все рынки", icon: Radar,
     allowed: (can) => can("module:vpc"),
   },
   {
@@ -49,6 +53,7 @@ export interface MarketSection {
 
 export const MARKET_NAV: MarketSection[] = [
   { page: "vpc", label: "ВПЦ рынка", allowed: (can) => can("module:vpc_market") },
+  { page: "vpc2", label: "ВПЦ2", allowed: (can) => can("module:vpc_market") },
   { page: "rgs", label: "RGS", allowed: (can) => can("module:rgs") },
 ];
 
@@ -72,6 +77,17 @@ export const MARKET_VPC_NAV = [
   { page: "factories", label: "Заводы" },
   { page: "countries", label: "Страны" },
   { page: "funnel", label: "Воронка и динамика" },
+];
+
+export const VPC2_NAV = [
+  { page: "", label: "Сигналы", end: true },
+  { page: "source", label: "Поиск источника" },
+  { page: "funnel", label: "Воронка и сроки" },
+  { page: "trademarks", label: "ТМ" },
+  { page: "nor", label: "NOR" },
+  { page: "forecast", label: "Прогноз" },
+  { page: "searches", label: "Статус поисков" },
+  { page: "cphi", label: "CPHI" },
 ];
 
 export const MARKET_RGS_NAV = [

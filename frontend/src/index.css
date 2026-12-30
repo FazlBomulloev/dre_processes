@@ -276,3 +276,12 @@ main .bar-y:empty {
   animation: grow-y 900ms var(--ease-out-soft) backwards;
   animation-delay: calc(360ms + 90ms * var(--i, 0));
 }
+
+.tip-layer {
+  white-space: pre-line;
+}
+
+.vpc2 :is(.anim-rise, .anim-head, .anim-tab),
+.vpc2 main [style]:empty {
+  animation: none;
+}

@@ -18,6 +18,7 @@ import VpcFunnelPage from "./VpcFunnelPage";
 import VpcListPage from "./VpcListPage";
 import VpcOffersPage from "./VpcOffersPage";
 import VpcHome from "./VpcOverviewPage";
+import Vpc2Root from "./vpc2/Vpc2Root";
 
 export default function MarketPage() {
   const { can } = useSession();
@@ -57,6 +58,7 @@ export default function MarketPage() {
     );
   }
   const vpc = sections.some((s) => s.page === "vpc");
+  const vpc2 = sections.some((s) => s.page === "vpc2");
   const rgs = sections.some((s) => s.page === "rgs");
 
   return (
@@ -73,6 +75,12 @@ export default function MarketPage() {
               <MarketVpc />
             </VpcScopeContext>
           }
+        />
+      )}
+      {vpc2 && (
+        <Route
+          path="vpc2/*"
+          element={<Vpc2Root key={code} market={code} />}
         />
       )}
       {rgs && (

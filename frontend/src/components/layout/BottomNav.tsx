@@ -12,7 +12,7 @@ export default function BottomNav() {
       <nav
         aria-label="Общие разделы"
         className="fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-white/95 px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur"
-        style={{ gridTemplateColumns: `repeat(${links.length}, 1fr)` }}
+        style={{ gridTemplateColumns: `repeat(${links.length}, minmax(0, 1fr))` }}
       >
         {links.map(({ icon: Icon, ...l }) => (
           <NavLink
@@ -21,7 +21,7 @@ export default function BottomNav() {
             end={l.end}
             aria-label={l.label}
             className={({ isActive }) => clsx(
-              "flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium",
+              "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium",
               isActive ? "text-accent hover:text-accent" : "text-faint hover:text-faint",
             )}
           >

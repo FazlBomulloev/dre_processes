@@ -82,6 +82,7 @@ function MarketCard({
     : `/vpc/countries/view?code=${encodeURIComponent(market.code)}`;
   const enabled: Record<string, boolean> = {
     vpc: market.enabled_vpc_market,
+    vpc2: market.enabled_vpc_market,
     rgs: market.enabled_rgs,
   };
 

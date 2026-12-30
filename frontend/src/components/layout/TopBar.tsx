@@ -7,7 +7,7 @@ import { useFetch } from "../../hooks/useFetch";
 import { useOutsideClose } from "../../hooks/useDismiss";
 import { useSession } from "../../hooks/useSession";
 import {
-  MARKET_NAV, MARKET_RGS_NAV, MARKET_VPC_NAV, VPC_NAV, marketCode,
+  MARKET_NAV, MARKET_RGS_NAV, MARKET_VPC_NAV, VPC2_NAV, VPC_NAV, marketCode,
 } from "../../lib/nav";
 import { roleLabel } from "../../lib/roles";
 import type { Market } from "../../types/api";
@@ -36,16 +36,24 @@ function subClass({ isActive }: { isActive: boolean }) {
 const KEEP = new Set([
   "offers", "factories", "countries", "funnel", "products",
 ]);
+const KEEP_VPC2 = new Set(VPC2_NAV.map((item) => item.page));
+const SUB_LABELS: Record<string, string> = {
+  vpc: "Разделы ВПЦ рынка", vpc2: "Разделы ВПЦ2", rgs: "Разделы RGS",
+};
+const MARKET_SUB: Record<string, typeof MARKET_VPC_NAV> = {
+  vpc: MARKET_VPC_NAV, vpc2: VPC2_NAV, rgs: MARKET_RGS_NAV,
+};
 
 export default function TopBar() {
   const { can } = useSession();
   const { pathname } = useLocation();
   const code = marketCode(pathname);
-  const vpc = pathname.startsWith("/vpc");
-  const marketVpc = !!code && pathname.split("/")[3] === "vpc";
-  const marketRgs = !!code && pathname.split("/")[3] === "rgs";
-  const subNav = marketVpc ? MARKET_VPC_NAV : marketRgs ? MARKET_RGS_NAV : [];
-  const section = marketVpc ? "vpc" : "rgs";
+  const parts = pathname.split("/");
+  const vpc = parts[1] === "vpc";
+  const vpc2 = parts[1] === "vpc2";
+  const section = vpc2 ? "vpc2" : code ? parts[3] ?? "" : "";
+  const subNav = MARKET_SUB[section] ?? [];
+  const subBase = vpc2 ? "/vpc2" : `/market/${code}/${section}`;
   const markets = useFetch(
     (signal) => getMarkets(signal), [code ? "market" : "other"],
   );
@@ -83,15 +91,18 @@ export default function TopBar() {
       <div className="order-last flex basis-full justify-center empty:hidden">
         {subNav.length > 0 && (
           <nav
-            aria-label={marketVpc ? "Разделы ВПЦ рынка" : "Разделы RGS"}
-            className="flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-surface/70 p-1"
+            aria-label={SUB_LABELS[section]}
+            className={clsx(
+              "flex max-w-full flex-wrap items-center gap-0.5 p-1",
+              vpc2 ? "rounded-3xl bg-surface" : "rounded-full bg-surface/70",
+            )}
           >
             {subNav.map((item) => (
               <NavLink
                 key={item.page}
-                to={`/market/${code}/${section}${item.page ? `/${item.page}` : ""}`}
+                to={item.page ? `${subBase}/${item.page}` : subBase}
                 end={item.end}
-                className={subClass}
+                className={vpc2 ? pillClass : subClass}
               >
                 {item.label}
               </NavLink>
@@ -99,6 +110,11 @@ export default function TopBar() {
           </nav>
         )}
       </div>
+      {vpc2 && (
+        <span className="mx-auto rounded-full bg-surface px-5 py-3 text-[13px] font-semibold">
+          ВПЦ2 · все рынки
+        </span>
+      )}
       {vpc && (
         <nav
           aria-label="Разделы ВПЦ"
@@ -121,7 +137,7 @@ export default function TopBar() {
         </nav>
       )}
       <div className="ml-auto flex items-center gap-3">
-        {(vpc || marketVpc) && <VpcCapsule />}
+        {["vpc", "vpc2"].includes(section || parts[1]) && <VpcCapsule />}
         <UserMenu />
       </div>
     </header>
@@ -140,7 +156,8 @@ function MarketSwitcher({
   const ref = useOutsideClose<HTMLDivElement>(open, () => setOpen(false));
   const current = markets.find((m) => m.code === code);
   const [, , , section = "", sub = ""] = pathname.split("/");
-  const page = KEEP.has(sub) ? `${section}/${sub}` : section;
+  const keep = section === "vpc2" ? KEEP_VPC2 : KEEP;
+  const page = keep.has(sub) ? `${section}/${sub}` : section;
 
   return (
     <div ref={ref} className="relative">

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Outlet } from "react-router-dom";
 import clsx from "clsx";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { TipLayer } from "../ui/Tip";
 import BottomNav from "./BottomNav";
 import Rail from "./Rail";
 import TopBar from "./TopBar";
@@ -20,6 +21,7 @@ export default function Layout() {
         </div>
       </div>
       {mobile && <div className="print:hidden"><BottomNav /></div>}
+      <TipLayer />
     </div>
   );
 }

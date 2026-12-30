@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.bootstrap import init_db
 from backend.config import CORS_ORIGINS
 from backend.routers import (
-    audit, auth, imports, markets, rgs, users, vpc,
+    audit, auth, imports, markets, rgs, users, vpc, vpc2,
 )
 from backend.services import prewarm
 from backend.services.auth import require_user
@@ -56,6 +56,6 @@ _protected = [Depends(require_user)]
 app.include_router(auth.router, prefix="/api")
 for _router in (
     markets.router, users.router, audit.router, imports.router,
-    vpc.router, rgs.router,
+    vpc.router, vpc2.router, rgs.router,
 ):
     app.include_router(_router, prefix="/api", dependencies=_protected)

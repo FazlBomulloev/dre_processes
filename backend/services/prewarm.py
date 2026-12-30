@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend import config, database
 from backend.models import Market, User
-from backend.routers import rgs, vpc
+from backend.routers import rgs, vpc, vpc2
 from backend.services.access import load_access
 from backend.services.vpc.dataset import reset_cache
 
@@ -22,7 +22,9 @@ def invalidate() -> None:
     reset_cache()
     count = sum(
         cache.clear()
-        for cache in (vpc.CACHE, vpc.ROWS, rgs.CACHE, rgs.ITEMS)
+        for cache in (
+            vpc.CACHE, vpc.ROWS, vpc2.CACHE, rgs.CACHE, rgs.ITEMS,
+        )
     )
     log.info("Кэш ответов сброшен, записей: %d", count)
 
@@ -75,6 +77,7 @@ async def prewarm_all() -> None:
                 vpc_scopes, rgs_owns = await _scopes(db)
                 done = await vpc.warm(db, vpc_scopes)
                 done += await rgs.warm(db, rgs_owns)
+                done += await vpc2.warm(db)
         except SQLAlchemyError as exc:
             log.warning("Прогрев кэша прерван: %s", exc)
             return

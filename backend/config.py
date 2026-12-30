@@ -12,6 +12,9 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.getenv("DATA_DIR", str(BASE_DIR / "data")))
 DB_PATH = DATA_DIR / "evodash.db"
 UPLOAD_DIR = DATA_DIR / "uploads"
+VPC2_REF_DIR = Path(os.getenv(
+    "VPC2_REF_DIR", str(BASE_DIR / "services" / "vpc2" / "reference"),
+))
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL", f"sqlite+aiosqlite:///{DB_PATH.as_posix()}",
